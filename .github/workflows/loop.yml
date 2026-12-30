@@ -1,0 +1,23 @@
+# 30분마다 갱신을 부른다. GitHub 예약은 몇 시간씩 늦어서, 환경(wait30)의 대기 시간 30분을 시계로 쓴다. 기다리는 동안 서버를 쓰지 않는다.
+# 처음 한 번: 저장소 Settings > Environments > wait30 > Wait timer 30
+name: 30분 시계
+on:
+  workflow_dispatch:
+  schedule:                   # 이어지던 것이 끊겼을 때 다시 잇는다
+    - cron: "23 5,12,18 * * *"
+concurrency: {group: loop, cancel-in-progress: true}     # 시계는 늘 하나만
+permissions: {actions: write}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: {name: wait30}
+    env: {GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}"}
+    steps:
+      - run: |
+          began=$(date -d "$(gh api repos/$R/actions/runs/${{ github.run_id }} --jq .created_at)" +%s)
+          # 대기 시간이 설정돼 있지 않으면 쉬지 않고 도는 일을 막으려고 여기서 멈춘다
+          [ $(( $(date +%s) - began )) -ge 1200 ] || { echo "wait30 환경에 대기 시간이 없어서 멈춰요"; exit 0; }
+          h=$(date -u +%-H); d=$(date -u +%u)
+          if [ $d -le 5 ] && { [ $h -le 6 ] || [ $h -ge 13 ] && [ $h -le 22 ]; }; then gh workflow run pages.yml -R $R; fi
+          gh workflow run loop.yml -R $R
