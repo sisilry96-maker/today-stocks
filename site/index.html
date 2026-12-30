@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>오늘의 주식</title>
+<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="오늘의 주식">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111113" media="(prefers-color-scheme: dark)">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111113);--card:light-dark(#f3f3f5,#1d1d20);--field:light-dark(#fff,#2a2a2e);--ink:light-dark(#17171a,#f4f4f6);--sub:light-dark(#62626a,#a5a5ad);--line:light-dark(#e2e2e6,#303035);--blue:light-dark(#0066d6,#58a6ff);--btn:#0a6fe0;--up:light-dark(#d42a37,#ff6b74);--down:light-dark(#1f62d8,#6aa5ff);--ok:light-dark(#14794a,#4fcb8b);--warn:light-dark(#9a5700,#ffb74a);--bad:light-dark(#c4242f,#ff7a82)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+main{max-width:620px;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 20px calc(110px + env(safe-area-inset-bottom))}
+section[hidden],[hidden]{display:none!important}
+h1{font-size:38px;line-height:1.15;letter-spacing:-.02em;margin:0;font-weight:700}
+h2{font-size:20px;margin:36px 0 6px;font-weight:700}
+p{margin:0}.sub{color:var(--sub);font-size:15px}.lead{margin-top:8px;color:var(--sub)}
+.up{color:var(--up)}.down{color:var(--down)}
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav div{max-width:620px;margin:auto;display:grid;grid-template-columns:repeat(4,1fr)}
+nav a{display:grid;place-items:center;gap:2px;min-height:50px;color:var(--sub);text-decoration:none;font-size:13px;font-weight:600;border-radius:12px}
+nav a[aria-current]{color:var(--blue)}nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gauge{position:relative;display:grid;grid-template-columns:35fr 30fr 35fr;gap:3px;margin:52px 0 6px}
+.gauge i{height:10px;background:var(--line)}.gauge i:first-child{border-radius:5px 0 0 5px}.gauge i:nth-child(3){border-radius:0 5px 5px 0}.gauge i.on{background:var(--blue)}
+.gauge b{position:absolute;bottom:18px;transform:translateX(-50%);font-size:19px;white-space:nowrap}.gauge b:after{content:"";position:absolute;left:50%;top:100%;width:2px;height:20px;background:var(--ink)}
+.zones{display:grid;grid-template-columns:35fr 30fr 35fr;font-size:14px;color:var(--sub);text-align:center}
+.row{display:flex;justify-content:space-between;align-items:center;gap:14px;min-height:56px;border-top:1px solid var(--line);padding:10px 0}
+.row:first-child{border-top:0}.row>span:last-child{text-align:right;flex:none}
+.card{background:var(--card);border-radius:18px;padding:6px 18px;margin-top:14px}
+.do{padding:16px 18px;font-weight:600}.do p+p{font-weight:400;color:var(--sub);font-size:15px;margin-top:4px}
+#chart{position:relative;margin-top:14px;touch-action:pan-y}#chart svg{display:block;width:100%;height:200px;overflow:visible}
+#tip{position:absolute;top:-6px;background:var(--ink);color:var(--bg);border-radius:8px;padding:4px 9px;font-size:13px;pointer-events:none;white-space:nowrap}
+details>summary{list-style:none;cursor:pointer}details>summary::-webkit-details-marker{display:none}
+.it{border-top:1px solid var(--line)}.it:first-child{border-top:0}
+.it summary{padding:14px 0;min-height:56px}.top{display:flex;justify-content:space-between;gap:12px;align-items:baseline;font-weight:650}.top>span:last-child{flex:none;text-align:right}
+.badge{font-weight:700;font-size:15px}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}.mute{color:var(--sub)}
+.body{padding:0 0 16px;font-size:15px;color:var(--sub)}.body>*+*{margin-top:8px}.body a{color:var(--blue)}
+.news a{display:block;padding:14px 0;color:var(--ink);text-decoration:none;border-top:1px solid var(--line)}.news a:first-child{border-top:0}
+.weak{font-size:15px;color:var(--sub);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-top:14px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:16px 18px 18px}form .w{grid-column:1/-1;position:relative}
+label{display:block;font-size:14px;color:var(--sub);margin-bottom:4px}
+input,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-height:46px}
+button{font:inherit;font-weight:650;border:0;border-radius:12px;min-height:46px;padding:8px 16px;background:var(--btn);color:#fff;cursor:pointer}
+button.lite{background:none;color:var(--blue);padding:8px 4px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#sug{position:absolute;inset:100% 0 auto;background:var(--field);border:1px solid var(--line);border-radius:12px;z-index:4;margin-top:4px;overflow:hidden;box-shadow:0 8px 24px #0003}
+#sug button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;color:var(--ink);font-weight:500;border-radius:0;text-align:left;border-top:1px solid var(--line)}#sug small{color:var(--sub);flex:none}
+#err{color:var(--bad);font-size:15px}
+.calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
+#tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
+.testing nav,.testing #legal{display:none}
+.foot{margin-top:28px;font-size:14px;color:var(--sub)}
+</style>
+</head>
+<body>
+<main>
+<p id="old" class="weak" hidden></p>
+<section id="p-test" hidden>
+  <p class="sub" id="tNo"></p><h1 id="tQ" tabindex="-1" style="font-size:30px;line-height:1.3;margin-top:8px"></h1><p class="lead" id="tSub"></p>
+  <div id="tA"></div><p id="tFoot" style="margin-top:14px"></p>
+</section>
+<section id="p-market">
+  <h1 id="state">불러오는 중</h1><p class="lead" id="stateWhy"></p>
+  <div class="gauge" id="gauge"></div><div class="zones"><span>하락</span><span>횡보</span><span>상승</span></div>
+  <div class="card do" id="todo"></div>
+  <h2>나스닥 100 (QQQ), 최근 1년</h2><div id="chart"></div>
+  <div class="card" id="idx"></div>
+  <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">점수는 어떻게 매기나요?</button></summary><p id="how"></p></details>
+</section>
+<section id="p-picks" hidden>
+  <h1>추천 종목</h1><p class="lead" id="pickLead"></p>
+  <div class="card do" id="fit"></div>
+  <h2>꾸준히 모으기</h2><div class="card" id="steady"></div>
+  <h2>살펴볼 종목</h2>
+  <p class="weak">이 종목들은 근거가 약해요. 과거에 같은 조건으로 골랐을 때 20일 뒤 시장보다 나았던 비율이 47~51%로, 아무 종목이나 고른 것과 비슷했어요. 사라는 뜻이 아니라 살펴볼 목록이에요.</p>
+  <div class="card" id="picks"></div>
+  <p class="foot">미국 대형주에서만 찾아요. 한국 급락주는 과거 성적이 코스피보다 나빠서 뺐어요.</p>
+</section>
+<section id="p-news" hidden><h1>뉴스</h1><p class="lead">누르면 원문이 열려요.</p><div class="card news" id="news"></div></section>
+<section id="p-mine" hidden>
+  <h1 id="sum">내 주식</h1><p class="lead" id="sumSub"></p>
+  <div class="card" id="mine" hidden></div>
+  <form class="card" id="add" autocomplete="off">
+    <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div id="sug" hidden></div></div>
+    <div><label for="f-avg">평단가 <span id="cur"></span></label><input id="f-avg" inputmode="decimal" placeholder="예: 180.5"></div>
+    <div><label for="f-qty">수량 (안 넣어도 돼요)</label><input id="f-qty" inputmode="decimal" placeholder="예: 10"></div>
+    <p class="w" id="err" role="alert" hidden></p>
+    <button class="w">조언 보기</button>
+  </form>
+  <p class="foot">넣은 내용은 이 휴대폰에만 저장되고 아무에게도 보내지 않아요. 사파리 방문 기록을 지우거나 오래 안 열면 지워질 수 있으니 아래에서 복사해 두세요.</p>
+  <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">내 목록 복사 · 다시 넣기</button></summary>
+    <label for="f-back">복사해 둔 글을 여기에 붙여 넣으세요</label><textarea id="f-back" rows="3"></textarea>
+    <p><button type="button" class="lite" id="copy">목록 복사</button> <button type="button" class="lite" id="restore">붙여 넣은 목록 쓰기</button></p></details>
+</section>
+<p class="foot" id="legal"><span id="when"></span> 시세는 실시간이 아니에요. 가격 규칙으로 만든 참고 의견이고 수익을 예측하지 못해요. 투자 판단과 책임은 본인에게 있어요.</p>
+</main>
+<nav aria-label="메뉴"><div>
+<a href="#market"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/></svg>시황</a>
+<a href="#picks"><svg viewBox="0 0 24 24"><path d="M12 4l2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8-5 2.8 1.1-5.5L4 9.700l5.600-.7z"/></svg>추천</a>
+<a href="#news"><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM8 9h8M8 12h8M8 15h5"/></svg>뉴스</a>
+<a href="#mine"><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM8 8V5h8v3M4 13h16"/></svg>내 주식</a>
+</div></nav>
+<div id="toast" hidden role="status"></div>
+<script src="advice.js"></script>
+<script src="profile.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), KEY = 'my-stocks-v1';
+const esc = x => String(x ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const { advise, average, pct } = Advice, dir = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
+const isK = s => /\.K[SQ]$/.test(s), code = s => s.replace(/\.K[SQ]$/, '');
+const won = x => Math.round(x).toLocaleString('ko-KR') + '원';
+const cash = (x, s) => isK(s) ? won(x) : '$' + x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const link = u => /^https:\/\//.test(u) ? esc(u) : '#';
+const ago = t => { const h = (Date.now() / 1000 - t) / 3600; return h < 1 ? '방금' : h < 24 ? Math.floor(h) + '시간 전' : Math.floor(h / 24) + '일 전'; };
+let app, S = new Map(), rows = [], mine = [], open = new Set();
+try { mine = clean(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { }
+function clean(a) { return Array.isArray(a) ? a.filter(x => x && typeof x.s === 'string' && x.avg > 0).map(x => ({ s: x.s, avg: +x.avg, qty: x.qty > 0 ? +x.qty : null })) : []; }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { toast('이 브라우저에서는 저장이 안 돼요. 개인정보 보호 모드인지 확인해 주세요.'); } }
+
+// 성향 테스트: 처음 열면 한 번, 나중에 다시 할 수 있음
+const TK = 'my-type-v1'; let T = { a: [], done: false, skip: false }, at = 0;
+try { const t = JSON.parse(localStorage.getItem(TK)); if (t && Array.isArray(t.a)) T = { a: t.a.filter(x => x >= 0 && x < 4).slice(0, 5), done: !!t.done, skip: !!t.skip }; } catch { }
+at = Math.min(T.a.length, 4);
+const me = () => T.done ? Profile.judge(T.a) : null;
+const keep = () => { try { localStorage.setItem(TK, JSON.stringify(T)); } catch { } };
+let testing = !T.done && !T.skip, result = false;
+function test() {
+  const j = result && me();
+  if (j) {
+    $('tNo').textContent = '테스트 결과'; $('tQ').textContent = j.type;
+    $('tSub').textContent = { 안정형: '잃지 않는 게 먼저예요. 국채와 배당 ETF 위주로 모으세요.', 균형형: '지수 ETF를 꾸준히 모으는 게 맞아요.', 적극형: '큰 하락을 버틸 시간과 여유가 있어요.' }[j.type];
+    $('tA').innerHTML = `<div class="card do" style="margin:0"><p>${j.lev ? '레버리지는 내 주식의 20%까지' : '레버리지는 넣지 마세요'}</p>${j.lev ? '<p>QLD처럼 지수를 따라가는 2배 상품만 보세요. 테슬라 2배 같은 개별 종목 상품은 빼세요.</p>' : j.no.slice(0, 2).map(x => `<p>${esc(x)}</p>`).join('')}</div><button type="button" class="go" data-end>시작하기</button>`;
+    $('tFoot').innerHTML = '<button type="button" class="lite" data-again>다시 하기</button>';
+  } else {
+    const q = Profile.Q[at]; $('tNo').textContent = `성향 테스트 ${at + 1} / 5`; $('tQ').textContent = q.q; $('tSub').textContent = at ? '' : '답에 맞춰 추천과 조언이 달라져요. 답은 이 휴대폰에만 저장돼요.';
+    $('tA').innerHTML = q.a.map((x, i) => `<button type="button" data-a="${i}" aria-pressed="${T.a[at] === i}">${esc(x)}</button>`).join('');
+    $('tFoot').innerHTML = (at ? '<button type="button" class="lite" data-back>이전</button> &nbsp; ' : '') + '<button type="button" class="lite" data-skip>나중에 하기</button>';
+  }
+}
+$('p-test').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if ('a' in d) { T.a[at] = +d.a; if (at < 4) at++; else { T.done = true; result = true; } keep(); }
+  else if ('back' in d) at--;
+  else if ('again' in d) return retest();
+  else { testing = result = false; if ('skip' in d && !T.done) T.skip = true; keep(); if (app) { picks(); my(); } return route(); }
+  test(); scrollTo(0, 0); $('tQ').focus({ preventScroll: true });
+});
+function retest() { T = { a: [], done: false, skip: false }; at = 0; result = false; testing = true; keep(); route(); }
+document.addEventListener('click', e => { if (e.target.closest('[data-test]')) retest(); });
+function route() {
+  document.body.classList.toggle('testing', testing);
+  if (testing) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-test'; test(); return scrollTo(0, 0); }
+  const k = ['market', 'picks', 'news', 'mine'].find(x => '#' + x === location.hash) || 'market';
+  for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-' + k;
+  for (const a of document.querySelectorAll('nav a')) a.hash === '#' + k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
+  scrollTo(0, 0); if (k === 'market') draw();
+}
+addEventListener('hashchange', route);
+
+function market() {
+  const m = app.market, i = ['하락', '횡보', '상승'].indexOf(m.state);
+  $('state').textContent = m.state + '장';
+  $('stateWhy').textContent = `나스닥 100이 1년 고점보다 ${Math.abs(m.from_high * 100).toFixed(0)}% 낮고, 224일선 ${m.qqq >= m.ma224 ? '위' : '아래'}에 있어요.`;
+  $('gauge').innerHTML = [0, 1, 2].map(k => `<i class="${k === i ? 'on' : ''}"></i>`).join('') + `<b style="left:${Math.min(93, Math.max(7, m.score))}%">${esc(m.score)}점</b>`;
+  $('todo').innerHTML = { 상승: '<p>평소대로 나눠 사기</p><p>오른다고 한 번에 몰아 사지는 마세요.</p>', 횡보: '<p>신규 매수는 소액으로</p><p>매달 모으던 건 그대로 하고, 새로 사는 돈은 줄이세요.</p>', 하락: '<p>신규 매수 중지</p><p>매달 모으던 건 그대로 하고, 새 종목은 기다리세요.</p>' }[m.state];
+  $('idx').innerHTML = m.idx.map(x => `<div class="row"><span>${esc(x.n)}</span><span>${x.p.toLocaleString('ko-KR', { maximumFractionDigits: 2 })} <span class="${dir(x.c)}">${pct(x.c)}</span></span></div>`).join('')
+    + `<div class="row"><span>공포 지수 (VIX)</span><span>${esc(m.vix)} <span class="sub">${m.vix < 20 ? '차분함' : m.vix < 25 ? '불안' : '공포'}</span></span></div>`;
+  $('how').textContent = `나스닥 100이 1년 고점에서 얼마나 내려왔는지(30점), 224일선과의 거리(30점), 2002년부터 그은 큰 추세선에서의 위치(20점), 공포 지수(20점)를 더해요. 지금 상태를 보여 줄 뿐 앞날은 못 맞혀요. 2005년부터 따져 보니 점수와 석 달 뒤 수익은 관계가 없었어요.`;
+}
+function draw() {
+  if (!app || $('p-market').hidden) return;
+  const c = app.market.chart, W = $('chart').clientWidth, H = 200, R = 74, all = [...c.q, ...c.m], lo = Math.min(...all), hi = Math.max(...all), n = c.q.length;
+  const x = i => i / (n - 1) * (W - R), y = v => 12 + (hi - v) / (hi - lo) * (H - 40), path = a => 'M' + a.map((v, i) => x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('L');
+  let a = y(c.q[n - 1]), b = y(c.m[n - 1]); if (Math.abs(a - b) < 18) { const up = a <= b, mid = (a + b) / 2; a = mid + (up ? -9 : 9); b = mid + (up ? 9 : -9); }
+  const d = s => +s.slice(2, 4) + '년 ' + +s.slice(5, 7) + '월';
+  $('chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="QQQ 1년 가격과 224일 평균선"><path d="${path(c.m)}" fill="none" stroke="var(--sub)" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/><path d="${path(c.q)}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>
+  <g font-size="14" fill="var(--ink)"><text x="${W - R + 8}" y="${a + 5}" font-weight="700">$${c.q[n - 1].toFixed(0)}</text><text x="${W - R + 8}" y="${b + 5}" fill="var(--sub)">224일선</text><text y="${H - 2}" fill="var(--sub)">${d(c.d[0])}</text><text x="${W - R}" y="${H - 2}" text-anchor="end" fill="var(--sub)">${d(c.d[n - 1])}</text></g>
+  <g id="cross" visibility="hidden"><line y1="12" y2="${H - 24}" stroke="var(--line)" stroke-width="1.5"/><circle r="5" fill="var(--blue)" stroke="var(--bg)" stroke-width="2"/></g></svg><div id="tip" hidden></div>`;
+  const move = e => { const r = $('chart').getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round((e.clientX - r.left) / (W - R) * (n - 1)))), g = $('cross'), t = $('tip'); g.setAttribute('visibility', 'visible'); g.firstChild.setAttribute('x1', x(i)); g.firstChild.setAttribute('x2', x(i)); g.lastChild.setAttribute('cx', x(i)); g.lastChild.setAttribute('cy', y(c.q[i])); t.hidden = false; t.textContent = `${c.d[i]}  $${c.q[i]}  (224일선 $${c.m[i]})`; t.style.left = Math.max(0, Math.min(W - t.offsetWidth, x(i) - t.offsetWidth / 2)) + 'px'; };
+  $('chart').onpointermove = $('chart').onpointerdown = move; $('chart').onpointerleave = () => { $('cross').setAttribute('visibility', 'hidden'); $('tip').hidden = true; };
+}
+const ro = new ResizeObserver(draw); ro.observe($('chart'));
+
+const heads = a => a.map(n => `<p><a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}</a> ${esc(n.s)}</p>`).join('');
+const newsFind = s => `<p><a href="https://news.google.com/search?q=${encodeURIComponent((S.get(s)?.name || code(s)).replace(/ \(.*/, '') + ' 주가')}&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener">이 종목 뉴스 더 보기</a></p>`;
+function picks() {
+  const why = { up: '나스닥 100이 10개월 평균보다 위예요.', bond: '나스닥 100이 10개월 평균보다 아래이고 금리가 내리는 중이에요.', gold: '나스닥 100이 10개월 평균보다 아래이고 금값은 오르는 흐름이에요.', cash: '나스닥 100이 10개월 평균보다 아래예요. 이자 받으며 기다릴 때예요.' }[app.steady.mode];
+  const what = { QQQ: '나스닥 100 전체를 사는 ETF', SCHD: '배당을 꾸준히 주는 미국 기업 ETF', TLT: '미국 장기 국채 ETF. 금리가 오르면 떨어져요', GLDM: '금값을 따라가는 ETF', SGOV: '3개월 이하 미국 국채 ETF, 달러를 넣어 두는 용도' };
+  const j = me(), up = app.steady.mode === 'up', list = up && j ? { 안정형: ['SCHD', 'SGOV'], 균형형: ['QQQ', 'SCHD'], 적극형: ['QQQ', 'QLD'] }[j.type] : app.steady.s;
+  what.QLD = '나스닥 100의 하루 움직임을 2배로 따라가는 ETF. 내 주식의 20%까지만';
+  $('pickLead').textContent = `이번 달 모으기는 ${list.join('와 ')}.`;
+  $('fit').innerHTML = (!j ? '<p>성향 테스트를 하면 레버리지를 넣을지 알려 드려요</p>' : `<p>${j.type} · ${!j.lev ? '레버리지 넣지 않기' : up ? '레버리지 20%까지' : '레버리지는 지금 쉬기'}</p><p>${!j.lev ? esc(j.no[0]) : up ? '지수를 따라가는 2배 상품(QLD)만 보세요.' : '감당할 수 있는 성향이지만, 나스닥 100이 10개월 평균보다 아래라 기다릴 때예요.'}${j.type === '안정형' ? ' 아래 살펴볼 종목보다 모으기 ETF가 맞아요.' : ''}</p>`) + `<button type="button" class="lite" data-test>${j ? '테스트 다시 하기' : '테스트 하기'}</button>`;
+  $('steady').innerHTML = list.map(s => `<div class="row"><span><b>${esc(s)}</b><br><span class="sub">${esc(what[s])}</span></span><span>${price(s)}</span></div>`).join('') + `<p class="sub" style="padding:0 0 14px">${why}</p>`;
+  $('picks').innerHTML = app.picks.map(p => {
+    const st = S.get(p.s), cup = p.kind === '컵앤핸들';
+    const line = cup ? (p.go ? `지난 고점 ${cash(p.line, p.s)}를 막 넘었어요` : `${cash(p.line, p.s)}를 넘는지 기다려요`) : `${+p.day.slice(5, 7)}월 ${+p.day.slice(8)}일쯤 급락한 뒤 ${Math.round(p.rec * 100)}% 회복했어요`;
+    const more = cup ? `${Math.round(p.weeks)}주 동안 ${Math.round(p.depth * 100)}% 내렸다가 되돌아온 컵앤핸들 모양이에요. ${cash(p.stop, p.s)} 아래로 내려가면 모양이 깨져요.` : `시장보다 ${Math.round(-p.drop * 100)}% 더 떨어졌어요. 왜 떨어졌는지 먼저 확인하세요. 잠깐의 악재가 아니라 실적 문제라면 피하는 게 좋아요. 저점은 ${cash(p.stop, p.s)}였어요.`;
+    return `<details class="it"><summary><div class="top"><span>${esc(st?.name || p.s)}${st && !st.name.startsWith(p.s) ? ` <span class="sub">${esc(p.s)}</span>` : ''}</span><span class="badge ${p.go ? 'ok' : 'warn'}">${p.go ? '관심' : cup ? '대기' : '뉴스 확인'}</span></div><p class="sub">${line}</p></summary><div class="body"><p>${price(p.s)}</p><p>${more}</p>${heads(p.news)}${newsFind(p.s)}</div></details>`;
+  }).join('') || '<p style="padding:16px 0">오늘은 조건에 맞는 종목이 없어요.</p>';
+}
+const price = s => { const x = S.get(s); return x ? `${cash(x.p, s)} <span class="${dir(x.c)}">${pct(x.c)}</span>` : ''; };
+function news() { $('news').innerHTML = app.news.map(n => `<a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}<br><span class="sub">${esc(n.s)} · ${ago(n.d)}</span></a>`).join('') || '<p style="padding:16px 0">새 뉴스를 받지 못했어요.</p>'; }
+
+const krw = (x, s) => isK(s) ? x : x * app.krw;
+function my() {
+  const L = mine.map(h => ({ ...h, x: S.get(h.s) })), val = L.filter(h => h.x && h.qty), tot = val.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0), cost = val.reduce((a, h) => a + krw(h.avg * h.qty, h.s), 0), full = L.length > 1 && val.length === L.length;
+  for (const h of L) if (h.x) h.a = advise(h.x, h.avg, full ? krw(h.x.p * h.qty, h.s) / tot : null, app.market.state, me());
+  const care = L.filter(h => h.a && ['warn', 'bad'].includes(h.a.tone)).length;
+  if (cost) { const g = tot - cost; $('sum').innerHTML = `<span class="${dir(g)}">${g > 0 ? '+' : g < 0 ? '−' : ''}${won(Math.abs(g))}</span>`; $('sumSub').innerHTML = `${pct(g / cost)} · 평가금액 ${won(tot)}${val.some(h => !isK(h.s)) ? ' (지금 환율로 계산)' : ''}${care ? `<br>살펴볼 종목이 ${care}개 있어요.` : ''}`; }
+  else { $('sum').textContent = '내 주식'; $('sumSub').textContent = L.length ? (care ? `살펴볼 종목이 ${care}개 있어요. 수량까지 넣으면 번 돈도 보여요.` : '수량까지 넣으면 번 돈도 보여요.') : '가진 종목과 평단가를 넣으면 어떻게 할지 알려 드려요.'; }
+  $('mine').hidden = !L.length;
+  $('mine').innerHTML = L.map((h, i) => {
+    if (!h.x) return `<div class="row"><span>${esc(code(h.s))}<br><span class="sub">지금 시세를 받지 못했어요</span></span><button type="button" class="lite" data-del="${i}">지우기</button></div>`;
+    const { a, x } = h, g = h.qty ? (x.p - h.avg) * h.qty : null;
+    return `<details class="it" data-s="${esc(h.s)}" ${open.has(h.s) ? 'open' : ''}><summary><div class="top"><span>${esc(x.name)}</span><span class="${dir(a.gain)}">${g != null ? (g > 0 ? '+' : g < 0 ? '−' : '') + cash(Math.abs(g), h.s) + ' ' : ''}<span style="font-weight:500;font-size:15px">${pct(a.gain)}</span></span></div><p><span class="badge ${a.tone}">${a.badge}</span> <span class="sub">${esc(a.why)}</span></p></summary>
+    <div class="body">${a.more.map(t => `<p>${esc(t)}</p>`).join('')}<p>평단가 ${cash(h.avg, h.s)} · 현재가 ${price(h.s)}${x.ma ? `<br>224일선 ${cash(x.ma, h.s)}` : ''} · 1년 고점 대비 ${pct(x.p / x.hi - 1)}</p>
+    ${h.qty ? `<p class="calc"><label for="more-${i}" style="margin:0">더 사면</label><input id="more-${i}" data-more="${i}" inputmode="decimal" placeholder="몇 주"><span id="res-${i}">평단가를 계산해 드려요</span></p>` : ''}${newsFind(h.s)}
+    <p><button type="button" class="lite" data-edit="${i}">고치기</button> &nbsp; <button type="button" class="lite" data-del="${i}">지우기</button></p></div></details>`;
+  }).join('');
+}
+$('mine').addEventListener('toggle', e => { const s = e.target.dataset?.s; if (s) e.target.open ? open.add(s) : open.delete(s); }, true);
+$('mine').addEventListener('input', e => { const i = e.target.dataset.more; if (i == null) return; const h = mine[i], x = S.get(h.s), k = num(e.target.value); if (!(k > 0)) return $('res-' + i).textContent = '평단가를 계산해 드려요'; const v = average(h.avg, h.qty, x.p, k); $('res-' + i).textContent = `평단가 ${cash(v, h.s)}, ${v > x.p ? '본전까지 ' + pct(v / x.p - 1) : '현재가가 더 높아요'} (${cash(x.p * k, h.s)} 필요)`; });
+$('mine').addEventListener('click', e => { const { del, edit } = e.target.dataset; if (del != null) { const i = +del, h = mine.splice(i, 1)[0]; save(); my(); toast('지웠어요', () => { mine.splice(i, 0, h); save(); my(); }); } if (edit != null) { const h = mine[edit]; $('f-stock').value = label(S.get(h.s)); $('f-avg').value = h.avg; $('f-qty').value = h.qty ?? ''; cur(); $('add').scrollIntoView({ block: 'center' }); $('f-avg').focus(); } });
+let tt; function toast(t, undo) { clearTimeout(tt); $('toast').innerHTML = esc(t) + (undo ? '<button type="button">되돌리기</button>' : '&nbsp;&nbsp;'); $('toast').hidden = false; if (undo) $('toast').lastChild.onclick = () => { undo(); $('toast').hidden = true; }; tt = setTimeout(() => $('toast').hidden = true, 5000); }
+
+const num = v => parseFloat(String(v).replace(/[,\s$원]/g, '')), norm = t => t.toLowerCase().replace(/\s/g, ''), label = x => `${x.name} · ${code(x.s)}`;
+function find(q) { q = norm(q); if (!q) return []; const out = []; for (const x of rows) { const c = code(x.s).toLowerCase(), k = c === q ? 0 : x.k === q ? 1 : c.startsWith(q) ? 2 : x.k.startsWith(q) ? 3 : x.k.includes(q) ? 4 : 9; if (k < 9) out.push([k, x]); } return out.sort((a, b) => a[0] - b[0]).slice(0, 6).map(o => o[1]); }
+const chosen = () => { const v = $('f-stock').value; return rows.find(x => label(x) === v) || (r => r.length && (norm(v) === code(r[0].s).toLowerCase() || norm(v) === r[0].k) ? r[0] : null)(find(v)); };
+const cur = () => { const x = chosen(); $('cur').textContent = x ? (isK(x.s) ? '(원)' : '(달러)') : ''; };
+function shut() { $('sug').hidden = true; $('f-stock').setAttribute('aria-expanded', 'false'); }
+$('f-stock').addEventListener('input', () => { const r = rows.find(x => label(x) === $('f-stock').value) ? [] : find($('f-stock').value); $('sug').innerHTML = r.map(x => `<button type="button" data-s="${esc(x.s)}"><span>${esc(x.name)}</span><small>${esc(code(x.s))}</small></button>`).join(''); $('sug').hidden = !r.length; $('f-stock').setAttribute('aria-expanded', String(!!r.length)); cur(); });
+$('sug').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('f-stock').value = label(S.get(b.dataset.s)); shut(); cur(); $('f-avg').focus(); });
+addEventListener('click', e => { if (!e.target.closest('.w')) shut(); }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+$('add').addEventListener('submit', e => {
+  e.preventDefault(); shut(); const x = chosen(), avg = num($('f-avg').value), qt = $('f-qty').value.trim(), qty = qt ? num(qt) : null;
+  const bad = !x ? '목록에서 종목을 골라 주세요.' : !(avg > 0) ? '평단가를 숫자로 넣어 주세요.' : qt && !(qty > 0) ? '수량을 숫자로 넣어 주세요.' : '';
+  $('err').textContent = bad; $('err').hidden = !bad; if (bad) return;
+  const h = { s: x.s, avg, qty }, i = mine.findIndex(m => m.s === x.s); i < 0 ? mine.push(h) : mine[i] = h; open.clear(); open.add(x.s); save(); my(); e.target.reset(); cur(); document.activeElement?.blur(); document.querySelector(`[data-s="${CSS.escape(x.s)}"]`)?.scrollIntoView({ block: 'center' });
+  const r = x.p / avg; if (r > 20 || r < .05) toast('평단가가 현재가와 많이 달라요. 달러·원을 확인해 주세요.');
+});
+$('copy').onclick = async () => { const t = JSON.stringify(mine); $('f-back').value = t; try { await navigator.clipboard.writeText(t); toast('복사했어요. 메모장에 붙여 두세요.'); } catch { $('f-back').select(); toast('위 글을 길게 눌러 복사해 주세요.'); } };
+$('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back').value)); } catch { } if (!a.length) return toast('목록을 읽지 못했어요.'); const was = mine; mine = a; save(); my(); toast('목록을 바꿨어요', () => { mine = was; save(); my(); }); };
+
+(async () => {
+  route();
+  try {
+    const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); };
+    const [a, st] = await Promise.all([get('app.json'), get('stocks.json')]);
+    app = a; rows = st.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf]) => ({ s, name, p, c, ma, hi, vol, lev, etf, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
+    const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
+    const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
+    market(); draw(); picks(); news(); my();
+  } catch (e) { $('state').textContent = '자료를 불러오지 못했어요'; $('stateWhy').textContent = '인터넷 연결을 확인하고 새로고침해 주세요.'; console.error(e); }
+})();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

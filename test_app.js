@@ -1,0 +1,36 @@
+const { advise, average } = require('./site/advice.js'), A = require('assert');
+const s = o => ({ p: 100, ma: 90, hi: 120, vol: .3, lev: 1, etf: 0, ...o });
+const b = (o, avg, w = null, m = '횡보') => advise(s(o), avg, w, m).badge;
+A.equal(b({}, 80), '보유');
+A.equal(b({}, 120), '보유');
+A.equal(b({ ma: 110 }, 120), '추가 매수 보류');
+A.equal(b({ ma: 110 }, 80), '일부 매도 검토');
+A.equal(b({ lev: 2, etf: 1 }, 120), '추가 매수 금지');
+A.equal(b({ lev: 2, etf: 1, ma: 110 }, 80), '일부 매도 검토');
+A.equal(b({ lev: -1, etf: 1 }, 80), '정리 검토');
+A.equal(b({ etf: 1, ma: 110 }, 120), '보유');
+A.equal(b({ etf: 1, vol: .01, ma: 101 }, 101), '보유');
+A.equal(b({ ma: null }, 80), '판단 보류');
+A.ok(advise(s({}), 80, .5, '횡보').more.some(x => x.includes('50%')));
+A.ok(!advise(s({ etf: 1 }), 80, .9, '횡보').more.some(x => x.includes('90%')));   // 지수 ETF는 쏠림 경고 없음
+A.ok(advise(s({}), 80, null, '하락').more.some(x => x.includes('하락장')));
+A.ok(Math.abs(advise(s({}), 125, null).need - .25) < 1e-9);
+A.equal(average(100, 10, 50, 10), 75);
+const { judge } = require('./site/profile.js'), L = { type: '적극형', lev: true }, N = { type: '균형형', lev: false };
+const c = (o, avg, me, w = null) => advise(s({ lev: 2, etf: 1, ...o }), avg, w, '횡보', me);
+A.equal(c({}, 80, N).badge, '정리 검토');
+A.equal(c({}, 80, L).badge, '보유');
+A.equal(c({}, 120, L).badge, '추가 매수 금지');              // 개별 종목 2배는 적극형이어도 물타기 금지
+A.equal(c({ index: 1 }, 120, L).badge, '보유');
+A.equal(c({ index: 1 }, 120, N).badge, '추가 매수 금지');
+A.ok(c({}, 80, L, .25).more.some(x => x.includes('20% 아래')));
+A.deepEqual([judge([3, 3, 3, 3, 3]).type, judge([3, 3, 3, 3, 3]).lev], ['적극형', true]);
+A.deepEqual([judge([3, 2, 2, 2, 3]).type, judge([3, 2, 2, 2, 3]).lev], ['적극형', true]);
+for (let i = 0; i < 5; i++) { const a = [3, 3, 3, 3, 3]; a[i] = 1; A.equal(judge(a).lev, false); A.equal(judge(a).no.length, 1); }   // 하나만 모자라도 레버리지 안 됨
+A.equal(judge([0, 3, 3, 3, 3]).type, '안정형');
+A.equal(judge([3, 0, 3, 3, 3]).type, '안정형');
+A.equal(judge([1, 1, 1, 1, 1]).type, '안정형');
+A.equal(judge([2, 2, 2, 2, 2]).type, '균형형');
+let n = 0; for (let i = 0; i < 1024; i++) { const a = [0, 1, 2, 3, 4].map(k => (i >> (2 * k)) & 3), j = judge(a); if (j.lev) { n++; A.equal(j.type, '적극형'); } else A.notEqual(j.type, '적극형'); }
+A.equal(judge([1, 2]), null);
+console.log(`조언·성향 규칙 통과. 답 조합 1024개 중 레버리지 허용 ${n}개`);
