@@ -1,12 +1,13 @@
-# GitHub가 하루 두 번 시세·뉴스를 받아 앱을 새로 올린다. 노트북도 Claude도 필요 없다.
+# GitHub가 장중 30분마다 시세·뉴스를 받아 앱을 새로 올린다. 노트북도 Claude도 필요 없다.
 name: 오늘의 주식 갱신
 on:
   push: {branches: [main]}
   public:                     # 저장소를 공개로 바꾸면 바로 한 번 돈다
   workflow_dispatch:
   schedule:
-    - cron: "17 22 * * 1-5"   # 한국 화~토 07:17, 미국장 마감 뒤
-    - cron: "47 6 * * 1-5"    # 한국 월~금 15:47, 한국장 마감 뒤
+    - cron: "17,47 0-6 * * 1-5"     # 한국장 중 30분마다
+    - cron: "17,47 13-21 * * 1-5"   # 미국장 중 30분마다
+    - cron: "17 22 * * 1-5"         # 한국 아침 07:17, 미국장 마감 뒤
 concurrency: {group: pages}
 jobs:
   build:

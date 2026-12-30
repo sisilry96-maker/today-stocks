@@ -101,7 +101,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
     <label for="f-back">복사해 둔 글을 여기에 붙여 넣으세요</label><textarea id="f-back" rows="3"></textarea>
     <p><button type="button" class="lite" id="copy">목록 복사</button> <button type="button" class="lite" id="restore">붙여 넣은 목록 쓰기</button></p></details>
 </section>
-<p class="foot" id="legal"><span id="when"></span> 시세는 실시간이 아니에요. 가격 규칙으로 만든 참고 의견이고 수익을 예측하지 못해요. 투자 판단과 책임은 본인에게 있어요.</p>
+<p class="foot" id="legal"><span id="when"></span> <button type="button" class="lite" id="again">새로고침</button><br> 시세는 실시간이 아니에요. 가격 규칙으로 만든 참고 의견이고 수익을 예측하지 못해요. 투자 판단과 책임은 본인에게 있어요.</p>
 </main>
 <nav aria-label="메뉴"><div>
 <a href="#market"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-9"/></svg>시황</a>
@@ -265,17 +265,29 @@ async function unlock(code, keys, box) {
   const zip = await C.decrypt({ name: 'AES-GCM', iv: raw(box.iv) }, dk, raw(box.d));
   return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
-function show(data) {
+function show(data, stay) {
   app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf]) => ({ s, name, p, c, ma, hi, vol, lev, etf, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
   const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
   const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
-  market(); picks(); news(); my(); asking = false; route();
+  market(); picks(); news(); my(); if (stay) return draw(); asking = false; route();
 }
 (async () => {
+  let busy = false, last = Date.now();
+  // 새 자료가 올라왔는지 보고 바꿔 끼운다. 누르거나, 10분 넘게 지나 앱으로 돌아왔을 때
+  const again = async quiet => {
+    let c = ''; try { c = localStorage.getItem(CK) || ''; } catch { } if (busy || !app) return; if (!c) return location.reload();
+    busy = true; $('again').textContent = '받는 중';
+    try { await (load = fetchAll()); const d = await unlock(c, keys, box); last = Date.now(); if (!d) return location.reload(); if (d.app.made !== app.made) { show(d, true); if (!quiet) toast('새 자료로 바꿨어요.'); } else if (!quiet) toast('이미 가장 새 자료예요. 장중에는 30분쯤마다 바뀌어요.'); }
+    catch { if (!quiet) toast('받지 못했어요. 인터넷 연결을 확인해 주세요.'); }
+    finally { busy = false; $('again').textContent = '새로고침'; }
+  };
+  $('again').onclick = () => again(false);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - last > 6e5 && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) again(true); });
   let keys, box, saved = ''; try { saved = localStorage.getItem(CK) || ''; } catch { }
   const ask = t => { asking = true; route(); $('gerr').textContent = t; $('gerr').hidden = !t; };
   if (saved) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-market'; } else ask('');
-  const load = (async () => { const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }; [keys, box] = await Promise.all([get('keys.json'), get('data.json')]); })();
+  const fetchAll = async () => { const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }; [keys, box] = await Promise.all([get('keys.json'), get('data.json')]); };
+  let load = fetchAll();
   const fail = e => { console.error(e); ask('자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); };
   load.catch(() => { });
   $('gate').addEventListener('submit', async e => {
