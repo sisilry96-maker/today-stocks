@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>오늘의 주식</title>
-<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
+<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 입장 코드를 넣어야 열리고, 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="오늘의 주식">
@@ -60,6 +60,10 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 <body>
 <main>
 <p id="old" class="weak" hidden></p>
+<section id="p-lock" hidden>
+  <h1 style="font-size:30px">입장 코드를 넣어 주세요</h1><p class="lead">받은 6자리 코드를 한 번만 넣으면 이 휴대폰에서는 다시 묻지 않아요.</p>
+  <form id="gate" class="card" autocomplete="off" style="margin-top:28px"><div class="w"><label for="f-code">6자리 코드</label><input id="f-code" maxlength="8" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go" style="font-size:24px;letter-spacing:.2em;text-transform:uppercase"></div><p class="w" id="gerr" role="alert" style="color:var(--bad);font-size:15px" hidden></p><button class="w" id="gbtn">들어가기</button></form>
+</section>
 <section id="p-test" hidden>
   <p class="sub" id="tNo"></p><h1 id="tQ" tabindex="-1" style="font-size:30px;line-height:1.3;margin-top:8px"></h1><p class="lead" id="tSub"></p>
   <div id="tA"></div><p id="tFoot" style="margin-top:14px"></p>
@@ -153,15 +157,17 @@ $('p-test').addEventListener('click', e => {
 });
 function retest() { T = { a: [], done: false, skip: false }; at = 0; result = false; testing = true; keep(); route(); }
 document.addEventListener('click', e => { if (e.target.closest('[data-test]')) retest(); });
+let asking = false;
 function route() {
-  document.body.classList.toggle('testing', testing);
+  document.body.classList.toggle('testing', testing || asking);
+  if (asking) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-lock'; return; }
   if (testing) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-test'; test(); return scrollTo(0, 0); }
   const k = ['market', 'picks', 'news', 'mine'].find(x => '#' + x === location.hash) || 'market';
   for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-' + k;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   scrollTo(0, 0); if (k === 'market') draw();
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => app && route());
 
 function market() {
   const m = app.market, i = ['하락', '횡보', '상승'].indexOf(m.state);
@@ -247,16 +253,38 @@ $('add').addEventListener('submit', e => {
 $('copy').onclick = async () => { const t = JSON.stringify(mine); $('f-back').value = t; try { await navigator.clipboard.writeText(t); toast('복사했어요. 메모장에 붙여 두세요.'); } catch { $('f-back').select(); toast('위 글을 길게 눌러 복사해 주세요.'); } };
 $('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back').value)); } catch { } if (!a.length) return toast('목록을 읽지 못했어요.'); const was = mine; mine = a; save(); my(); toast('목록을 바꿨어요', () => { mine = was; save(); my(); }); };
 
+// 자료는 잠겨서 온다. 코드 → (느린 계산) → 열쇠 → 자료. 코드는 이 휴대폰에만 남는다
+const CK = 'my-code-v1', raw = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function unlock(code, keys, box) {
+  const C = crypto.subtle, base = await C.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
+  const k = await C.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: raw(keys.salt), iterations: keys.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  let der; for (const w of keys.w) { try { der = await C.decrypt({ name: 'AES-GCM', iv: raw(w.iv) }, k, raw(w.d)); break; } catch { } }
+  if (!der) return null;
+  const pk = await C.importKey('pkcs8', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
+  const dk = await C.importKey('raw', await C.decrypt('RSA-OAEP', pk, raw(box.k)), 'AES-GCM', false, ['decrypt']);
+  const zip = await C.decrypt({ name: 'AES-GCM', iv: raw(box.iv) }, dk, raw(box.d));
+  return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+function show(data) {
+  app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf]) => ({ s, name, p, c, ma, hi, vol, lev, etf, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
+  const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
+  const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
+  market(); picks(); news(); my(); asking = false; route();
+}
 (async () => {
-  route();
-  try {
-    const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); };
-    const [a, st] = await Promise.all([get('app.json'), get('stocks.json')]);
-    app = a; rows = st.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf]) => ({ s, name, p, c, ma, hi, vol, lev, etf, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
-    const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
-    const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
-    market(); draw(); picks(); news(); my();
-  } catch (e) { $('state').textContent = '자료를 불러오지 못했어요'; $('stateWhy').textContent = '인터넷 연결을 확인하고 새로고침해 주세요.'; console.error(e); }
+  let keys, box, saved = ''; try { saved = localStorage.getItem(CK) || ''; } catch { }
+  const ask = t => { asking = true; route(); $('gerr').textContent = t; $('gerr').hidden = !t; };
+  if (saved) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-market'; } else ask('');
+  const load = (async () => { const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }; [keys, box] = await Promise.all([get('keys.json'), get('data.json')]); })();
+  const fail = e => { console.error(e); ask('자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); };
+  load.catch(() => { });
+  $('gate').addEventListener('submit', async e => {
+    e.preventDefault(); const code = $('f-code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) return ask('코드는 6자리예요.');
+    $('gbtn').disabled = true; $('gbtn').textContent = '확인하는 중';
+    try { await load; const d = await unlock(code, keys, box); if (!d) ask('맞지 않는 코드예요. 다시 확인해 주세요.'); else { try { localStorage.setItem(CK, code); } catch { } $('f-code').value = ''; show(d); } } catch (x) { fail(x); }
+    $('gbtn').disabled = false; $('gbtn').textContent = '들어가기';
+  });
+  if (saved) try { await load; const d = await unlock(saved, keys, box); d ? show(d) : ask('코드가 바뀌었어요. 새 코드를 받아 넣어 주세요.'); } catch (x) { fail(x); }
 })();
 }
 </script>

@@ -4,7 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import pandas as pd
-import fetch, market_score, news, patterns
+import fetch, lock, market_score, news, patterns
 from aliases import KO, WORDS
 
 US = {"NMS", "NYQ", "NGM", "NCM", "ASE", "PCX", "BTS"}
@@ -129,9 +129,7 @@ def main(out):
     for p in P:
         p["news"] = news.stock(p["s"], nice(Q[p["s"]]))
     app = {"made": int(time.time()), "krw": C["KRW=X"]["c"][-1], "market": m, "steady": {"mode": mode, "s": STEADY[mode]}, "picks": P, "news": news.market()}
-    dump = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-    (out / "app.json").write_text(dump(app), encoding="utf-8")
-    (out / "stocks.json").write_text("[\n" + ",\n".join(map(dump, rows)) + "\n]", encoding="utf-8")
+    (out / "data.json").write_text(json.dumps(lock.seal({"app": app, "stocks": rows})))   # 잠근 자료만 올린다
     print(f'{m["date"]} {m["state"]}장 {m["score"]}점 · 후보 {len(P)}개 · 뉴스 {len(app["news"])}개 · 종목 {len(rows)}개 · 총 {time.time() - t0:.0f}초')
 
 

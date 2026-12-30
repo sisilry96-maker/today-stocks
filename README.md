@@ -4,6 +4,7 @@
 
 - 입력한 종목, 평단가, 테스트 답은 쓰는 사람의 휴대폰에만 저장돼요. 서버로 보내지 않아요.
 - 시세와 뉴스는 GitHub가 하루 두 번 받아요(한국 시간 아침 7시 17분, 오후 3시 47분 무렵). 실시간이 아니에요.
+- 시세와 뉴스 자료는 잠겨서 올라가고, 입장 코드를 넣어야 풀려요. 코드는 이 저장소에 없어요.
 - 계좌 연결도 주문 기능도 없어요. 가격 규칙으로 만든 참고 의견이고 수익을 예측하지 못해요. 투자 판단과 책임은 본인에게 있어요.
 
 | 파일 | 하는 일 |
@@ -14,6 +15,7 @@
 | `patterns.py` | 컵앤핸들, 급락 후 반등 찾기 |
 | `site/profile.js` | 성향 테스트 문항과 레버리지 기준 |
 | `site/advice.js` | 내 주식 조언 규칙 |
+| `lock.py` | 자료 잠그기, 입장 코드 만들기 |
 | `test_build.py`, `test_app.js` | 규칙 검사 |
 
-직접 돌려 보기: `pip install -r requirements.txt && python build.py site`, 그다음 `python -m http.server -d site`
+직접 돌려 보기: `pip install -r requirements.txt && python build.py site`, 그다음 `python -m http.server -d site`. 입장 코드를 바꾸려면 `python lock.py 저장소밖/코드.txt`
