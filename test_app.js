@@ -67,4 +67,11 @@ A.ok(pts({ add: [{ s: 'NVDA', w: 40 }] }, N).fix.some(x => x.includes('NVDA 비�
 A.deepEqual([.1, .3, .45, .7].map(P.kind), ['안정형', '균형형', '적극형', '초공격형']);
 { const W = [['TSLL', 50], ['QLD', 20], ['NVDA', 30]], z = P.trim(W, inf); A.ok(Math.abs(z.W.reduce((a, x) => a + x[1], 0) - 100) < 1e-9); A.equal(z.cut.length, 2); A.ok(P.score(z.W, L, inf, () => null, true).total > P.score(W, L, inf, () => null, true).total); A.ok(P.score(W, L, inf, () => null, true).fix.every(x => !x.includes('막대'))); }
 A.equal(P.trim([['QQQ', 90], ['QLD', 10]], inf).cut.length, 0);
+// 캡처 읽기: 낱말 위치만 흉내 내서 확인
+{ const Z = require('./site/scan.js'); A.deepEqual(['2,637.000', '1,753,000', '42.5', '$1,874.00', '-49.86%', '원'].map(Z.num), [2637000, 1753000, 42.5, 1874, 49.86, null]);
+  const w = (t, x, y) => ({ t, x0: x, x1: x + t.length * 10, y0: y, y1: y + 20, c: 90 }), ctx = { krw: 1300, rows: [{ s: '009150.KS', name: '삼성전기', p: 879000 }, { s: 'QLD', name: 'QLD (나스닥 2배)', p: 76.4 }] };
+  const one = (K, E = []) => Z.read(K, E, ctx)[0];
+  const a = one([w('삼성', 0, 0), w('전기', 22, 0), w('2,637.000원', 300, 0), w('3주', 0, 30), w('-2,622,000원', 250, 30), w('(49.9%)', 380, 30)]); A.ok(a.s === '009150.KS' && a.qty === 3 && Math.abs(a.avg / 1753000 - 1) < .002 && a.sure);
+  const b = one([w('4,221,100원', 300, 0), w('42.5주', 0, 30), w('+905,000원', 250, 30), w('(273%)', 380, 30)], [w('QLD', 0, 0)]); A.ok(b.s === 'QLD' && b.qty === 42.5 && Math.abs(b.avg / 60 - 1) < .01);   // 점을 놓친 27.3%
+  A.deepEqual(Z.read([w('오늘의', 0, 0), w('뉴스', 80, 0)], [w('ETF', 0, 30)], ctx), []); }
 console.log(`조언·성향 규칙 통과. 답 조합 1024개 중 레버리지 허용 ${n}개`);

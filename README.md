@@ -15,6 +15,7 @@
 | `patterns.py` | 컵앤핸들, 급락 후 반등 찾기 |
 | `site/profile.js` | 성향 테스트 문항과 레버리지 기준 |
 | `site/portfolio.js` | 막대 비중과 포트폴리오 점수 |
+| `site/scan.js`, `site/ocr/` | 증권 앱 캡처에서 종목 읽기. 글자 읽기는 [Tesseract.js](https://github.com/naptha/tesseract.js)(Apache 2.0)를 휴대폰 안에서 돌려요. 사진은 보내지 않아요 |
 | `site/advice.js` | 내 주식 조언 규칙 |
 | `lock.py` | 자료 잠그기, 입장 코드 만들기 |
 | `test_build.py`, `test_app.js` | 규칙 검사 |

@@ -53,6 +53,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 .calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
 #acc .fact,#mine .fact{min-height:40px;padding:7px 0;font-size:15px}.fact>span:first-child{color:var(--sub)}.fact>span:last-child{color:var(--ink)}.fact b.ok{color:var(--ok)}.fact b.warn{color:var(--warn)}.fact b.bad{color:var(--bad)}.fact b.mute{color:var(--sub)}
 .why{background:var(--bg);border-radius:14px;padding:14px 16px;color:var(--ink)}.why ol,.why ul{margin:6px 0 12px;padding-left:20px}.why ul{list-style:none;padding:0}.why li+li{margin-top:6px}.why p:last-child{color:var(--sub)}
+#add{padding:16px 18px 18px}.got{padding:12px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}.got>.top{grid-column:1/-1;align-items:center}
 #go{width:100%;min-height:54px;margin-top:14px;font-size:18px}#add.more #addBtn{background:var(--field);color:var(--blue);border:1px solid var(--line)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
 #tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
@@ -114,6 +115,8 @@ dialog a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-
   <div class="card" id="mine" hidden></div>
   <p id="editRow" hidden><button type="button" class="lite" id="editBtn">종목 추가하거나 고치기</button></p>
   <div class="card" id="draft" hidden></div>
+  <div class="card" id="shot" style="padding:14px 18px 16px"><p style="font-weight:700">캡처 사진으로 한 번에 넣기</p><p class="sub" style="margin:4px 0 12px">증권 앱에서 보유 종목이 보이게 캡처한 사진을 고르세요. 이 휴대폰 안에서만 읽고 어디에도 보내지 않아요.</p>
+    <input type="file" id="f-shot" accept="image/*" multiple hidden><button type="button" id="shotBtn" style="width:100%">사진 고르기</button><p id="shotSay" class="sub" role="status" style="margin-top:10px" hidden></p><div id="found"></div></div>
   <form class="card" id="add" autocomplete="off">
     <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" hidden></div></div>
     <div><label for="f-avg">평단가 <span id="cur"></span></label><input id="f-avg" inputmode="decimal" placeholder="예: 180.5"></div>
@@ -136,7 +139,7 @@ dialog a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-
 <a href="#mine"><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM8 8V5h8v3M4 13h16"/></svg>내 주식</a>
 </div></nav>
 <dialog id="help" aria-labelledby="helpT"><h1 id="helpT" tabindex="-1" style="font-size:26px">이렇게 쓰세요</h1>
-<a href="#mine"><b>1. 내 주식 넣고 평가받기</b><span>아래 <b>내 주식</b>에서 종목을 모두 추가한 뒤 <b>조언 한 번에 보기</b>를 누르세요. 계좌 점수와 종목별 의견이 나와요. 종목을 누르면 이유까지 보여요.</span></a>
+<a href="#mine"><b>1. 내 주식 넣고 평가받기</b><span>아래 <b>내 주식</b>에서 증권 앱 캡처 사진을 고르거나 종목을 직접 추가한 뒤 <b>조언 한 번에 보기</b>를 누르세요. 계좌 점수와 종목별 의견이 나와요. 종목을 누르면 이유까지 보여요.</span></a>
 <a href="#market"><b>2. 지금 시장 보기</b><span>아래 <b>시황</b>에서 점수를 보세요. 65점부터 상승장, 35점 아래면 하락장에 가까워요. 바로 밑에 지금 어떻게 하면 좋은지 나와요.</span></a>
 <a href="#picks"><b>3. 나에게 맞는 비중 짜기</b><span>아래 <b>추천</b>에서 안정과 공격 사이 막대를 옮기고 종목을 넣고 빼 보세요. 점수가 바로 바뀌어요.</span></a>
 <a href="#news"><b>4. 뉴스 보기</b><span>아래 <b>뉴스</b>에는 내 성향에 맞는 소식이 먼저 나와요.</span></a>
@@ -145,6 +148,7 @@ dialog a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-
 <script src="advice.js"></script>
 <script src="profile.js"></script>
 <script src="portfolio.js"></script>
+<script src="scan.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), KEY = 'my-stocks-v1';
@@ -341,9 +345,10 @@ function my() {
   const L = mine.map(h => ({ ...h, x: S.get(h.s) })), val = L.filter(h => h.x && h.qty), tot = val.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0), cost = val.reduce((a, h) => a + krw(h.avg * h.qty, h.s), 0), full = L.length > 1 && val.length === L.length, acc = account();
   if (!mine.length) editing = true;
   $('add').hidden = !editing; $('add').classList.toggle('more', mine.length > 0); $('editRow').hidden = editing; $('go').hidden = $('draft').hidden = !editing || !mine.length; $('go').textContent = `조언 한 번에 보기 (${mine.length}개)`;
+  $('shot').hidden = true;
   if (editing) {                                         // 넣는 중: 목록만 짧게 보여 주고 조언은 아직
     $('sum').textContent = '내 주식'; $('sumSub').textContent = mine.length ? '가진 종목을 모두 추가한 다음 조언을 보세요.' : '가진 종목을 하나씩 추가한 다음, 조언을 한 번에 볼 수 있어요.';
-    $('acc').hidden = $('mine').hidden = true;
+    $('acc').hidden = $('mine').hidden = true; $('shot').hidden = false;
     $('draft').innerHTML = L.map((h, i) => `<div class="row"><span><b>${esc(h.x?.name || code(h.s))}</b><br><span class="sub">평단가 ${cash(h.avg, h.s)} · ${h.qty ? h.qty.toLocaleString('ko-KR') + '주' : '수량 없음'}</span></span><span><button type="button" class="lite" data-edit="${i}">고치기</button> &nbsp; <button type="button" class="lite" data-del="${i}">빼기</button></span></div>`).join('');
     return;
   }
@@ -429,6 +434,26 @@ function addStock() {
 }
 $('add').addEventListener('submit', e => { e.preventDefault(); if (addStock()) document.activeElement?.blur(); });
 $('go').onclick = () => { if ($('f-stock').value.trim() && !addStock()) return $('err').scrollIntoView({ block: 'center' }); editing = false; open.clear(); my(); scrollTo(0, 0); };   // 쓰다 만 칸이 있으면 먼저 추가
+// 캡처 읽기: 바로 넣지 않고 읽은 숫자를 보여 준 뒤 확인을 받는다
+let got = [];
+function drawGot() {
+  $('found').innerHTML = got.map((g, i) => { const x = S.get(g.s); return `<div class="got"><div class="top"><span>${esc(x.name)} <span class="badge ${g.sure ? 'ok' : 'warn'}">${g.sure ? '' : '확인해 주세요'}</span></span><button type="button" class="lite" data-no="${i}">빼기</button></div><div><label for="ga-${i}">평단가 ${isK(g.s) ? '(원)' : '(달러)'}</label><input id="ga-${i}" data-avg="${i}" inputmode="decimal" value="${g.avg ?? ''}"></div><div><label for="gq-${i}">수량</label><input id="gq-${i}" data-qty="${i}" inputmode="decimal" value="${g.qty ?? ''}"></div></div>`; }).join('') + (got.length ? `<button type="button" id="gotAll" style="width:100%;margin-top:8px">맞아요, ${got.length}개 추가하기</button>` : '');
+}
+$('shotBtn').onclick = () => $('f-shot').click();
+$('f-shot').addEventListener('change', async e => {
+  const F = [...e.target.files]; e.target.value = ''; if (!F.length) return; const say = t => { $('shotSay').hidden = !t; $('shotSay').textContent = t; };
+  $('shotBtn').disabled = true; say('준비하는 중이에요. 처음에는 10초 넘게 걸릴 수 있어요'); let bad = 0;
+  for (const [i, f] of F.entries()) try { for (const g of await Scan.photo(f, { rows, krw: app.krw }, t => say(F.length > 1 ? `${t} (${i + 1}/${F.length})` : t))) { const k = got.findIndex(o => o.s === g.s); k < 0 ? got.push(g) : got[k] = g; } } catch (x) { console.error(x); bad++; }
+  $('shotBtn').disabled = false; $('shotBtn').textContent = '사진 더 고르기'; drawGot();
+  say(got.length ? `${got.length}개를 찾았어요. 숫자가 맞는지 보고 고쳐 주세요. 빠진 종목은 아래에서 직접 넣으면 돼요.` + (got.some(g => !isK(g.s)) ? ' 미국 주식 평단가는 수익률로 거꾸로 계산해 조금 다를 수 있어요.' : '') : bad ? '사진을 읽지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요.' : '종목을 찾지 못했어요. 종목 이름, 수량, 수익률이 같이 보이게 캡처해 주세요.');
+});
+$('found').addEventListener('input', e => { const d = e.target.dataset; if (d.avg) got[d.avg].avg = num(e.target.value) || null; if (d.qty) got[d.qty].qty = num(e.target.value) || null; });
+$('found').addEventListener('click', e => {
+  const n = e.target.dataset.no; if (n != null) { got.splice(+n, 1); drawGot(); if (!got.length) $('shotSay').hidden = true; return; } if (e.target.id !== 'gotAll') return;
+  const miss = got.findIndex(g => !(g.avg > 0)); if (miss >= 0) { toast('평단가가 빈 종목이 있어요. 넣거나 빼 주세요.'); return $('ga-' + miss).focus(); }
+  for (const g of got) { const h = { s: g.s, avg: g.avg, qty: g.qty }, i = mine.findIndex(m => m.s === g.s); i < 0 ? mine.push(h) : mine[i] = h; }
+  const n2 = got.length; got = []; drawGot(); $('shotSay').hidden = true; save(); my(); toast(`${n2}개를 추가했어요`); $('go').scrollIntoView({ block: 'center' });
+});
 $('editBtn').onclick = () => { editing = true; my(); scrollTo(0, 0); };
 $('copy').onclick = async () => { const t = JSON.stringify(mine); $('f-back').value = t; try { await navigator.clipboard.writeText(t); toast('복사했어요. 메모장에 붙여 두세요.'); } catch { $('f-back').select(); toast('위 글을 길게 눌러 복사해 주세요.'); } };
 $('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back').value)); } catch { } if (!a.length) return toast('목록을 읽지 못했어요.'); const was = mine; mine = a; editing = false; save(); my(); toast('목록을 바꿨어요', () => { mine = was; save(); my(); }); };
