@@ -51,6 +51,8 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 .sug button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;color:var(--ink);font-weight:500;border-radius:0;text-align:left;border-top:1px solid var(--line)}.sug small{color:var(--sub);flex:none}
 #err{color:var(--bad);font-size:15px}
 .calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
+#acc .fact,#mine .fact{min-height:40px;padding:7px 0;font-size:15px}.fact>span:first-child{color:var(--sub)}.fact>span:last-child{color:var(--ink)}.fact b.ok{color:var(--ok)}.fact b.warn{color:var(--warn)}.fact b.bad{color:var(--bad)}.fact b.mute{color:var(--sub)}
+.why{background:var(--bg);border-radius:14px;padding:14px 16px;color:var(--ink)}.why ol,.why ul{margin:6px 0 12px;padding-left:20px}.why ul{list-style:none;padding:0}.why li+li{margin-top:6px}.why p:last-child{color:var(--sub)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
 #tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
 .pf{padding:10px 0;border-top:1px solid var(--line)}.pf:first-child{border-top:0}.pf .top{font-size:17px}.pf i{display:block;height:8px;border-radius:4px;background:var(--blue);margin:6px 0 4px}
@@ -102,11 +104,12 @@ input[type=range]{padding:0;border:0;background:none;min-height:44px;accent-colo
   <div id="mineNews" hidden><h2 id="mineNewsT"></h2><div class="card news" id="typed"></div><h2>시장 전체</h2></div><div class="card news" id="news"></div></section>
 <section id="p-mine" hidden>
   <h1 id="sum">내 주식</h1><p class="lead" id="sumSub"></p>
+  <div id="acc" hidden></div>
   <div class="card" id="mine" hidden></div>
   <form class="card" id="add" autocomplete="off">
     <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" hidden></div></div>
     <div><label for="f-avg">평단가 <span id="cur"></span></label><input id="f-avg" inputmode="decimal" placeholder="예: 180.5"></div>
-    <div><label for="f-qty">수량 (안 넣어도 돼요)</label><input id="f-qty" inputmode="decimal" placeholder="예: 10"></div>
+    <div><label for="f-qty">수량 (넣으면 점수도 나와요)</label><input id="f-qty" inputmode="decimal" placeholder="예: 10"></div>
     <p class="w" id="err" role="alert" hidden></p>
     <button class="w">조언 보기</button>
   </form>
@@ -140,12 +143,12 @@ const ago = t => { const h = (Date.now() / 1000 - t) / 3600; return h < 1 ? '방
 let app, S = new Map(), rows = [], mine = [], open = new Set();
 try { mine = clean(JSON.parse(localStorage.getItem(KEY) || '[]')); } catch { }
 function clean(a) { return Array.isArray(a) ? a.filter(x => x && typeof x.s === 'string' && x.avg > 0).map(x => ({ s: x.s, avg: +x.avg, qty: x.qty > 0 ? +x.qty : null })) : []; }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { toast('이 브라우저에서는 저장이 안 돼요. 개인정보 보호 모드인지 확인해 주세요.'); } }
+function save() { if (app) { picks(); news(); } try { localStorage.setItem(KEY, JSON.stringify(mine)); } catch { toast('이 브라우저에서는 저장이 안 돼요. 개인정보 보호 모드인지 확인해 주세요.'); } }
 
 // 성향 테스트: 처음 열면 한 번, 나중에 다시 할 수 있음
 const TK = 'my-type-v1'; let T = { a: [], done: false, skip: false }, at = 0;
 try { const t = JSON.parse(localStorage.getItem(TK)); if (t && Array.isArray(t.a)) T = { a: t.a.filter(x => x >= 0 && x < 4).slice(0, 5), done: !!t.done, skip: !!t.skip }; } catch { }
-at = Math.min(T.a.length, 4);
+at = T.a.length ? Math.min(T.a.length, 4) : -1;            // -1: 시작 방법 고르기
 const me = () => T.done ? Profile.judge(T.a) : null;
 const keep = () => { try { localStorage.setItem(TK, JSON.stringify(T)); } catch { } };
 let testing = !T.done && !T.skip, result = false;
@@ -156,8 +159,12 @@ function test() {
     $('tSub').textContent = j.soon ? '1년 안에 쓸 돈은 투자보다 예금이나 파킹통장이 맞아요. 쓸 때 떨어져 있으면 되돌릴 시간이 없어요.' : { 안정형: '잃지 않는 게 먼저예요. 국채와 배당 ETF 위주로 모으세요.', 균형형: '지수 ETF를 꾸준히 모으는 게 맞아요.', 적극형: '큰 하락을 버틸 시간과 여유가 있어요.' }[j.type];
     $('tA').innerHTML = `<div class="card do" style="margin:0"><p>${j.lev ? '레버리지는 내 주식의 20%까지' : '레버리지는 넣지 마세요'}</p>${j.lev ? '<p>QLD처럼 지수를 따라가는 2배 상품만 보세요. 테슬라 2배 같은 개별 종목 상품은 빼세요.</p>' : j.no.slice(0, 2).map(x => `<p>${esc(x)}</p>`).join('')}</div>${j.soon ? '' : `<div class="card" style="margin:0"><p style="font-weight:700;padding-top:10px">추천 포트폴리오</p>${pfRows(j.type)}</div>`}<button type="button" class="go" data-end>시작하기</button>`;
     $('tFoot').innerHTML = '<button type="button" class="lite" data-again>다시 하기</button>';
+  } else if (at < 0) {
+    $('tNo').textContent = '시작하기'; $('tQ').textContent = '어떻게 알아볼까요?'; $('tSub').textContent = '내 투자 성향을 알면 조언이 더 정확해져요. 넣은 내용은 이 휴대폰에만 저장돼요.';
+    $('tA').innerHTML = '<button type="button" data-own>내 주식을 넣고 알아보기<br><span class="sub" style="font-weight:400">가진 종목, 평단가, 수량으로 지금 계좌의 성향과 점수를 보여 줘요</span></button><button type="button" data-ask>질문 5개로 알아보기<br><span class="sub" style="font-weight:400">아직 주식이 없거나 레버리지를 넣어도 되는지 궁금할 때</span></button>';
+    $('tFoot').innerHTML = '<button type="button" class="lite" data-skip>먼저 둘러보기</button>';
   } else {
-    const q = Profile.Q[at]; $('tNo').textContent = `성향 테스트 ${at + 1} / 5`; $('tQ').textContent = q.q; $('tSub').textContent = at ? '' : '답에 맞춰 추천과 조언이 달라져요. 답은 이 휴대폰에만 저장돼요.';
+    const q = Profile.Q[at]; $('tNo').textContent = `성향 테스트 ${at + 1} / 5`; $('tQ').textContent = q.q; $('tSub').textContent = q.h;
     $('tA').innerHTML = q.a.map((x, i) => `<button type="button" data-a="${i}" aria-pressed="${T.a[at] === i}">${esc(x)}</button>`).join('');
     $('tFoot').innerHTML = (at ? '<button type="button" class="lite" data-back>이전</button> &nbsp; ' : '') + '<button type="button" class="lite" data-skip>나중에 하기</button>';
   }
@@ -166,6 +173,8 @@ $('p-test').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
   if ('a' in d) { T.a[at] = +d.a; if (at < 4) at++; else { T.done = true; result = true; } keep(); }
   else if ('back' in d) at--;
+  else if ('ask' in d) at = 0;
+  else if ('own' in d) { T.skip = true; testing = false; keep(); if (location.hash === '#mine') return route(); location.hash = '#mine'; return; }
   else if ('again' in d) return retest();
   else { testing = result = false; if ('skip' in d && !T.done) T.skip = true; keep(); if (app) { picks(); news(); my(); } return route(); }
   test(); scrollTo(0, 0); $('tQ').focus({ preventScroll: true });
@@ -180,7 +189,7 @@ function route() {
   const k = ['market', 'picks', 'news', 'mine'].find(x => '#' + x === location.hash) || 'market';
   for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-' + k;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + k ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
-  scrollTo(0, 0); if (k === 'market') draw();
+  scrollTo(0, 0); if (k === 'market') draw(); if (k === 'mine') { needHist(); my(); }
 }
 addEventListener('hashchange', () => app && route());
 
@@ -226,20 +235,20 @@ const wk = a => Array.from(a, v => v === -128 ? null : v / 200);
 const week = s => app.base?.[s] ? wk(app.base[s]) : hist && histOf === app.made && S.has(s) ? wk(hist.d.subarray(rows.indexOf(S.get(s)) * hist.n, (rows.indexOf(S.get(s)) + 1) * hist.n)) : null;
 let getting = null, getHist = null;                      // 종목을 직접 넣을 때만 움직임 자료(약 1MB)를 받는다
 function needHist() {
-  if (getting || !getHist || histOf === app.made || !mix.add.some(x => !app.base?.[x.s])) return;
-  getting = getHist().then(h => { if (h && h.made === app.made) { hist = { n: h.n, d: new Int8Array(raw(h.d).buffer) }; histOf = h.made; } }).catch(() => { }).finally(() => { getting = null; port(true); });
+  if (getting || !getHist || histOf === app.made || ![...(mix?.add || []), ...($('p-mine').hidden ? [] : mine)].some(x => S.has(x.s) && !app.base?.[x.s])) return;
+  getting = getHist().then(h => { if (h && h.made === app.made) { hist = { n: h.n, d: new Int8Array(raw(h.d).buffer) }; histOf = h.made; } }).catch(() => { }).finally(() => { getting = null; port(true); my(); });
 }
 function port(done) {
-  const j = me(), show = j && !j.soon; $('myPf').hidden = !show; if (!show) return;
+  const j = who(), show = j && !j.soon; $('myPf').hidden = !show; if (!show) return;
   if (!mix) mix = { type: j.type, risk: Port.START[j.type], off: [], add: [] };
-  if (mix.type !== j.type) { mix.type = j.type; mix.risk = Port.START[j.type]; mixSave(); }
+  if (mix.type !== j.type) { mix.type = j.type; if (!j.guess) { mix.risk = Port.START[j.type]; mixSave(); } }
   const p = Profile.PORT[j.type], gone = mix.add.filter(x => !S.has(x.s)), W = Port.weights({ ...mix, add: mix.add.filter(x => S.has(x.s)) });
   if (done !== true) needHist();
   $('f-risk').value = mix.risk; $('reset').hidden = !(mix.off.length || mix.add.length || mix.risk !== Port.START[j.type]);
   const top = Math.max(1, ...W.map(x => x[1])), own = new Map(mix.add.map(x => [x.s, x]));
   $('pf').innerHTML = W.map(([s, n]) => { const x = S.get(s), nm = WHAT[s] ? s : x.name; return `<div class="pf"><div class="top"><span>${esc(nm)}</span><span class="step">${own.has(s) ? `<button type="button" class="lite" data-less="${esc(s)}" aria-label="${esc(nm)} 줄이기">−</button>${n}%<button type="button" class="lite" data-more="${esc(s)}" aria-label="${esc(nm)} 늘리기">+</button>` : n + '%'}<button type="button" class="lite" data-out="${esc(s)}" aria-label="${esc(nm)} 빼기">빼기</button></span></div><i style="width:${n / top * 100}%"></i><p class="sub">${money ? won(money * n / 100) + (WHAT[s] ? ' · ' : '') : ''}${WHAT[s] || ''}${wait(s)}</p></div>`; }).join('') + gone.map(x => `<div class="pf"><div class="top"><span>${esc(code(x.s))} <span class="sub">시세를 받지 못했어요</span></span><button type="button" class="lite" data-out="${esc(x.s)}">빼기</button></div></div>`).join('') || '<p style="padding:14px 0">비어 있어요. 종목을 넣어 주세요.</p>';
   if (!W.length) { $('s-num').textContent = ''; $('s-word').textContent = ''; $('s-fix').textContent = '종목을 넣으면 점수가 나와요.'; $('s-parts').innerHTML = $('lose').textContent = ''; return; }
-  const r = Port.score(W, j, s => { const x = S.get(s); return { name: WHAT[s] ? s : x.name, loss: x.loss ?? (x.etf ? .5 : .7), vol: x.vol, lev: x.lev, etf: x.etf }; }, week);
+  const r = Port.score(W, j, infoOf, week);
   $('s-num').textContent = r.total + '점'; $('s-word').textContent = r.word; $('s-word').className = 'badge ' + r.tone;
   $('s-fix').textContent = getting ? '넣은 종목의 움직임을 확인하는 중이에요.' : r.fix[0] || '이대로 두면 돼요.';
   $('s-parts').innerHTML = r.parts.map(x => `<div class="row" style="min-height:44px;padding:6px 0"><span>${x[0]}</span><span>${x[1]} / ${x[2]}</span></div>`).join('') + r.fix.slice(1).map(t => `<p style="margin-top:6px">${esc(t)}</p>`).join('') + (!getting && W.some(x => !week(x[0])) ? '<p style="margin-top:6px">움직임 자료가 없는 종목은 나눠 담기 계산에서 빠졌어요.</p>' : '');
@@ -270,9 +279,9 @@ $('f-money').addEventListener('input', e => { const v = +e.target.value.replace(
 function picks() {
   port();
   const why = { up: '나스닥 100이 10개월 평균보다 위예요.', bond: '나스닥 100이 10개월 평균보다 아래이고 금리가 내리는 중이에요.', gold: '나스닥 100이 10개월 평균보다 아래이고 금값은 오르는 흐름이에요.', cash: '나스닥 100이 10개월 평균보다 아래예요. 이자 받으며 기다릴 때예요.' }[app.steady.mode];
-  const j = me(), up = app.steady.mode === 'up', list = up && j ? { 안정형: ['SCHD', 'SGOV'], 균형형: ['QQQ', 'SCHD'], 적극형: ['QQQ', 'QLD'] }[j.type] : app.steady.s;
+  const j = who(), up = app.steady.mode === 'up', list = up && j ? { 안정형: ['SCHD', 'SGOV'], 균형형: ['QQQ', 'SCHD'], 적극형: ['QQQ', 'QLD'] }[j.type] : app.steady.s;
   $('pickLead').textContent = j && j.soon ? '1년 안에 쓸 돈은 투자하지 않는 게 좋아요.' : `이번 달 먼저 살 것은 ${list.join('와 ')}.`;
-  $('fit').innerHTML = (!j ? '<p>성향 테스트를 하면 레버리지를 넣을지 알려 드려요</p>' : `<p>${j.type} · ${!j.lev ? '레버리지 넣지 않기' : up ? '레버리지 20%까지' : '레버리지는 지금 쉬기'}</p><p>${!j.lev ? esc(j.no[0]) : up ? '지수를 따라가는 2배 상품(QLD)만 보세요.' : '감당할 수 있는 성향이지만, 나스닥 100이 10개월 평균보다 아래라 기다릴 때예요.'}${j.type === '안정형' && !j.soon ? ' 아래 살펴볼 종목보다 모으기 ETF가 맞아요.' : ''}</p>`) + `<button type="button" class="lite" data-test>${j ? '테스트 다시 하기' : '테스트 하기'}</button>`;
+  $('fit').innerHTML = (!j ? '<p>성향 테스트를 하면 레버리지를 넣을지 알려 드려요</p>' : `<p>${j.type} · ${!j.lev ? '레버리지 넣지 않기' : up ? '레버리지 20%까지' : '레버리지는 지금 쉬기'}</p><p>${!j.lev ? esc(j.no[0]) : up ? '지수를 따라가는 2배 상품(QLD)만 보세요.' : '감당할 수 있는 성향이지만, 나스닥 100이 10개월 평균보다 아래라 기다릴 때예요.'}${j.type === '안정형' && !j.soon ? ' 아래 살펴볼 종목보다 모으기 ETF가 맞아요.' : ''}</p>`) + `<button type="button" class="lite" data-test>${!j ? '질문 5개로 알아보기' : j.guess ? '질문에 답하기' : '테스트 다시 하기'}</button>`;
   $('steady').innerHTML = list.map(s => `<div class="row"><span><b>${esc(s)}</b><br><span class="sub">${esc(WHAT[s])}</span></span><span>${price(s)}</span></div>`).join('') + `<p class="sub" style="padding:0 0 14px">${why}</p>`;
   $('picks').innerHTML = app.picks.map(p => {
     const st = S.get(p.s), cup = p.kind === '컵앤핸들';
@@ -284,16 +293,29 @@ function picks() {
 const price = s => { const x = S.get(s); return x ? `${cash(x.p, s)} <span class="${dir(x.c)}">${pct(x.c)}</span>` : ''; };
 function news() {
   const list = a => a.map(n => `<a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}<br><span class="sub">${esc(n.s)} · ${ago(n.d)}</span></a>`).join('');
-  const j = me(), mineN = j && app.typed?.[j.type] || [], topic = { 안정형: '금리, 국채, 배당, 금 소식을 먼저 보여 드려요.', 균형형: '지수 ETF, 기업 실적, 증시 전망을 먼저 보여 드려요.', 적극형: '반도체, AI, 레버리지 소식을 먼저 보여 드려요.' };
+  const t = me(), a = !t && account(), j = t || a && { type: a.kind === '초공격형' ? '적극형' : a.kind }, mineN = j && app.typed?.[j.type] || [], topic = { 안정형: '금리, 국채, 배당, 금 소식을 먼저 보여 드려요.', 균형형: '지수 ETF, 기업 실적, 증시 전망을 먼저 보여 드려요.', 적극형: '반도체, AI, 레버리지 소식을 먼저 보여 드려요.' };
   $('newsLead').textContent = mineN.length ? topic[j.type] : '누르면 원문이 열려요.' + (j ? '' : ' 성향 테스트를 하면 맞는 뉴스를 먼저 보여 드려요.');
   $('mineNews').hidden = !mineN.length; if (mineN.length) { $('mineNewsT').textContent = `${j.type}에게 맞는 뉴스`; $('typed').innerHTML = list(mineN); }
   $('news').innerHTML = list(app.news.slice(0, mineN.length ? 6 : 10)) || '<p style="padding:16px 0">새 뉴스를 받지 못했어요.</p>';
 }
 
+// 가진 주식 전체 보기. 수량을 넣은 종목으로만 계산한다
+const infoOf = s => { const x = S.get(s); return { name: WHAT[s] ? s : x.name, loss: x.loss ?? (x.etf ? .5 : .7), vol: x.vol, lev: x.lev, etf: x.etf }; };
+function account() {
+  const L = mine.map(h => ({ ...h, x: S.get(h.s) })).filter(h => h.x && h.qty), tot = L.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0); if (!tot) return null;
+  const W = L.map(h => [h.s, krw(h.x.p * h.qty, h.s) / tot * 100]).sort((a, b) => b[1] - a[1]), crash = W.reduce((a, [s, w]) => a + w / 100 * infoOf(s).loss, 0);
+  return { W, tot, crash, kind: Port.kind(crash), share: W.reduce((a, [s, w]) => a + (S.get(s).lev > 1 ? w / 100 : 0), 0) };
+}
+// 질문에 답하지 않았으면 계좌로 어림한 성향을 추천에 쓴다. 레버리지는 질문에 답해야만 허용
+function who() {
+  const j = me(); if (j) return j; const a = account(); if (!a) return null;
+  return { type: a.kind === '안정형' ? '안정형' : '균형형', lev: false, guess: true, no: ['가진 주식으로 어림한 성향이에요. 레버리지를 넣어도 되는지는 질문 5개에 답하면 알려 드려요.'] };
+}
 const krw = (x, s) => isK(s) ? x : x * app.krw;
 function my() {
-  const L = mine.map(h => ({ ...h, x: S.get(h.s) })), val = L.filter(h => h.x && h.qty), tot = val.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0), cost = val.reduce((a, h) => a + krw(h.avg * h.qty, h.s), 0), full = L.length > 1 && val.length === L.length;
-  for (const h of L) if (h.x) h.a = advise(h.x, h.avg, full ? krw(h.x.p * h.qty, h.s) / tot : null, app.market.state, me());
+  const L = mine.map(h => ({ ...h, x: S.get(h.s) })), val = L.filter(h => h.x && h.qty), tot = val.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0), cost = val.reduce((a, h) => a + krw(h.avg * h.qty, h.s), 0), full = L.length > 1 && val.length === L.length, acc = account();
+  drawAcc(acc, L.filter(h => h.x && !h.qty).length);
+  for (const h of L) if (h.x) h.a = advise(h.x, h.avg, full ? krw(h.x.p * h.qty, h.s) / tot : null, app.market.state, me(), acc && acc.share);
   const care = L.filter(h => h.a && ['warn', 'bad'].includes(h.a.tone)).length;
   if (cost) { const g = tot - cost; $('sum').innerHTML = `<span class="${dir(g)}">${g > 0 ? '+' : g < 0 ? '−' : ''}${won(Math.abs(g))}</span>`; $('sumSub').innerHTML = `${pct(g / cost)} · 평가금액 ${won(tot)}${val.some(h => !isK(h.s)) ? ' (지금 환율로 계산)' : ''}${care ? `<br>살펴볼 종목이 ${care}개 있어요.` : ''}`; }
   else { $('sum').textContent = '내 주식'; $('sumSub').textContent = L.length ? (care ? `살펴볼 종목이 ${care}개 있어요. 수량까지 넣으면 번 돈도 보여요.` : '수량까지 넣으면 번 돈도 보여요.') : '가진 종목과 평단가를 넣으면 어떻게 할지 알려 드려요.'; }
@@ -302,10 +324,50 @@ function my() {
     if (!h.x) return `<div class="row"><span>${esc(code(h.s))}<br><span class="sub">지금 시세를 받지 못했어요</span></span><button type="button" class="lite" data-del="${i}">지우기</button></div>`;
     const { a, x } = h, g = h.qty ? (x.p - h.avg) * h.qty : null;
     return `<details class="it" data-s="${esc(h.s)}" ${open.has(h.s) ? 'open' : ''}><summary><div class="top"><span>${esc(x.name)}</span><span class="${dir(a.gain)}">${g != null ? (g > 0 ? '+' : g < 0 ? '−' : '') + cash(Math.abs(g), h.s) + ' ' : ''}<span style="font-weight:500;font-size:15px">${pct(a.gain)}</span></span></div><p><span class="badge ${a.tone}">${a.badge}</span> <span class="sub">${esc(a.why)}</span></p></summary>
-    <div class="body">${a.more.map(t => `<p>${esc(t)}</p>`).join('')}<p>평단가 ${cash(h.avg, h.s)} · 현재가 ${price(h.s)}${x.ma ? `<br>224일선 ${cash(x.ma, h.s)}` : ''} · 1년 고점 대비 ${pct(x.p / x.hi - 1)}</p>
+    <div class="body"><p>평단가 ${cash(h.avg, h.s)} · 현재가 ${price(h.s)}</p>${reason(h, acc)}${facts(h, acc)}${a.more.filter(t => !(t.startsWith('평단가까지') && a.gain < 0 && STOP.includes(a.badge))).map(t => `<p>${esc(t)}</p>`).join('')}
     ${h.qty ? `<p class="calc"><label for="more-${i}" style="margin:0">더 사면</label><input id="more-${i}" data-more="${i}" inputmode="decimal" placeholder="몇 주"><span id="res-${i}">평단가를 계산해 드려요</span></p>` : ''}${newsFind(h.s)}
     <p><button type="button" class="lite" data-edit="${i}">고치기</button> &nbsp; <button type="button" class="lite" data-del="${i}">지우기</button></p></div></details>`;
   }).join('');
+}
+// 종목 하나를 여섯 가지로 본다. 값 옆에 쉬운 말을 붙인다
+function facts(h, acc) {
+  const x = h.x, R = [], add = (n, v, word, tone) => R.push(`<div class="row fact"><span>${n}</span><span>${v} <b class="${tone}">${word}</b></span></div>`), still = x.lev === 1 && x.etf && x.vol != null && x.vol < .03;
+  if (x.ma && !still) { const g = x.p / x.ma - 1; add('흐름 (224일선)', pct(g), g >= 0 ? '위' : '아래', g >= 0 ? 'ok' : 'bad'); }
+  if (!still) { const g = x.p / x.hi - 1; add('1년 고점에서', pct(g), g > -.1 ? '고점 근처' : g > -.25 ? '꽤 내려옴' : '많이 내려옴', g > -.1 ? 'ok' : g > -.25 ? 'warn' : 'bad'); }
+  if (x.rsi != null && !still) add('최근 2주 열기', Math.round(x.rsi), x.rsi >= 70 ? '너무 뜨거움' : x.rsi <= 30 ? '많이 식음' : '보통', x.rsi >= 70 || x.rsi <= 30 ? 'warn' : 'mute');
+  if (x.vol != null) { const d = x.vol / Math.sqrt(252); add('하루 보통 움직임', '±' + (d * 100).toFixed(1) + '%', d < .012 ? '잔잔함' : d < .025 ? '보통' : d < .04 ? '큼' : '아주 큼', d < .012 ? 'ok' : d < .025 ? 'mute' : d < .04 ? 'warn' : 'bad'); }
+  const a = week(h.s), q = week('QQQ'); if (a && q && !still) { const last = k => k.slice(-52), y = k => last(k).some(v => v == null) ? null : Math.exp(last(k).reduce((p, v) => p + v, 0)) - 1, m = y(a), n = y(q); if (m != null && n != null) { const g = Math.round((m - n) * 100); add('최근 1년, QQQ와 비교', `${g > 0 ? '+' : g < 0 ? '−' : ''}${Math.abs(g)}%p`, g >= 3 ? '더 나음' : g <= -3 ? '더 못함' : '비슷함', g >= 3 ? 'ok' : g <= -3 ? 'warn' : 'mute'); } }
+  if (x.loss != null && x.lev > 0) add('2008년 같은 폭락이면', '−' + Math.round(x.loss * 100) + '%', h.qty ? '약 ' + won(krw(x.p * h.qty, h.s) * x.loss) + ' 손실' : '', x.loss > .5 ? 'bad' : x.loss > .3 ? 'warn' : 'mute');
+  let end = ''; if (h.qty && acc && x.lev > 1 && acc.share > Advice.LEV) { const n = h.qty * (1 - Advice.LEV / acc.share); if (n >= 1) end += `<p><b style="color:var(--ink)">줄인다면</b> ${h.qty.toLocaleString('ko-KR')}주 중 약 ${Math.round(n).toLocaleString('ko-KR')}주예요. 다른 레버리지도 같은 비율로 줄이면 계좌의 20%가 돼요. 한 번에 말고 세 번쯤 나누세요.</p>`; }
+  if (x.ma && !still) { const g = x.ma / x.p - 1; end += `<p><b style="color:var(--ink)">의견이 바뀌는 때</b> ${g > 0 ? `${cash(x.ma, h.s)} 위로 올라오면(지금보다 ${pct(g)})` : `${cash(x.ma, h.s)} 아래로 내려가면(지금보다 ${pct(g)})`} 다시 보세요.</p>`; }
+  return `<div>${R.join('')}</div>${end}`;
+}
+// 물타기를 말릴 때는 까닭을 숫자로 풀고, 언제 다시 살 만한지도 적는다
+const STOP = ['추가 매수 보류', '더 사지 않기', '반등 때 줄이기', '반등 때 정리', '기다리기', '지켜보기'];
+function reason(h, acc) {
+  const x = h.x, a = h.a; if (a.gain >= 0 || !STOP.includes(a.badge)) return '';
+  const L = [], up = x.ma && x.p >= x.ma, off = Math.round((1 - x.p / x.hi) * 100), toLow = Math.round((1 - x.lo / x.p) * 100), low = x.lo < x.p * .97;
+  if (x.ma) L.push(up ? '이제 막 224일 평균 위로 올라와 있어요. 다시 꺾일 수 있어 더 사는 건 서두르지 않아도 돼요.' : `아직 내려가는 흐름이에요. 최근 224일 평균 가격 ${cash(x.ma, h.s)}보다 ${Math.round((1 - x.p / x.ma) * 100)}% 낮아서 어디가 바닥인지 알 수 없어요.`);
+  if (off >= 20) L.push(`1년 고점에서 ${off}% 내려왔지만, 많이 떨어진 것과 싼 것은 달라요.${low ? ` 1년 안에 ${cash(x.lo, h.s)}이었던 적도 있어서, 거기까지 가면 지금보다 ${toLow}% 더 내려가요.` : ''}`);
+  if (h.qty) { const v = average(h.avg, h.qty, x.p, h.qty), one = krw(x.p * h.qty * .2, h.s); L.push(`같은 수량을 더 사면 평단가는 ${cash(v, h.s)}${isK(h.s) ? '으로' : '로'} 낮아져요. 그래도 ${pct(v / x.p - 1)} 올라야 본전이고, 여기서 20% 더 빠지면 손실이 ${won(one)}이 아니라 ${won(one * 2)} 늘어요.`); }
+  else L.push(`지금 손실 ${pct(a.gain)}를 되찾으려면 ${pct(a.need)} 올라야 해요. 더 사면 평단가는 낮아지지만, 더 떨어질 때 잃는 돈도 같이 커져요.`);
+  const w = acc?.W.find(y => y[0] === h.s)?.[1], yes = (ok, t) => `<li><b class="${ok ? 'ok' : ok === false ? 'bad' : 'mute'}">${ok ? '맞음' : ok === false ? '아직' : '직접 확인'}</b> ${t}</li>`;
+  const C = [x.ma ? yes(!!up, `가격이 224일선 ${cash(x.ma, h.s)} 위에 있다`) : '', w != null ? yes(x.lev > 1 ? acc.share < Advice.LEV : w < 30, x.lev > 1 ? `레버리지를 다 합쳐 20% 아래다 (지금 ${Math.round(acc.share * 100)}%)` : `이 종목이 계좌의 30% 아래다 (지금 ${Math.round(w)}%)`) : '', yes(null, x.etf ? '왜 떨어졌는지 알고, 그 이유가 지나갔다' : '실적이 나빠져서 떨어진 게 아니다')];
+  return `<div class="why"><p><b>왜 지금 더 사지 말라고 하나요?</b></p><ol>${L.map(t => `<li>${t}</li>`).join('')}</ol><p><b>이럴 때는 다시 사도 돼요</b></p><ul>${C.join('')}</ul><p>바닥을 맞히는 규칙은 아니에요. 기다리다가 조금 더 비싸게 살 수도 있어요.</p></div>`;
+}
+function drawAcc(acc, miss) {
+  $('acc').hidden = !mine.length; if (!mine.length) return;
+  if (!acc) { $('acc').innerHTML = '<p class="weak">수량까지 넣으면 지금 계좌의 성향과 점수가 나와요. 종목을 눌러 고치기에서 넣어 주세요.</p>'; return; }
+  const j = me(), base = j || { type: '적극형', lev: true }, r = Port.score(acc.W, base, infoOf, week, true), t = Port.trim(acc.W, infoOf), can = t.cut.length && S.has('SGOV'), r2 = can && Port.score(t.W, base, infoOf, week, true), order = ['안정형', '균형형', '적극형', '초공격형'], c = Math.round(r.crash * 100), d = j ? order.indexOf(acc.kind) - order.indexOf(j.type) : 0;
+  const say = { 안정형: '크게 흔들리지 않는 계좌예요.', 균형형: '적당히 벌고 적당히 흔들리는 계좌예요.', 적극형: '많이 벌 수도, 절반 가까이 잃을 수도 있는 계좌예요.', 초공격형: '크게 벌 수도 있지만 폭락 한 번에 절반 넘게 잃을 수 있는 계좌예요.' }[acc.kind];
+  const wasOpen = $('acc').querySelector('details')?.open;
+  $('acc').innerHTML = `<div class="card" style="padding:16px 18px"><p class="sub">지금 내 계좌는</p><p style="font-size:30px;font-weight:700;line-height:1.25">${acc.kind}</p><p>${say}${d > 0 ? ` 테스트에서는 ${j.type}이었어요. <b>마음보다 계좌가 더 공격적이에요.</b>` : d < 0 ? ` 테스트에서는 ${j.type}이었어요. 마음보다 계좌가 더 안전해요.` : j ? ' 테스트 결과와 잘 맞아요.' : ''}</p>
+  <div style="margin-top:12px"><div class="row fact"><span>포트폴리오 점수</span><span><b style="font-size:20px">${r.total}점</b> <b class="${r.tone}">${r.word.replace('성향보다 위험해요', '위험해요').replace('성향에 잘 맞아요', '좋아요')}</b></span></div>
+  <div class="row fact"><span>2008년 같은 폭락이면</span><span>−${c}% <b class="${c > 50 ? 'bad' : c > 35 ? 'warn' : 'ok'}">${won(acc.tot * (1 - r.crash))} 남음</b></span></div>
+  <div class="row fact"><span>레버리지 비중</span><span>${Math.round(acc.share * 100)}% <b class="${acc.share > .2 ? 'bad' : 'ok'}">${acc.share > .2 ? '20% 아래 권장' : '괜찮아요'}</b></span></div></div>
+  ${can && r2.total - r.total >= 5 ? `<p class="weak" style="color:var(--ink)"><b>이렇게 바꾸면 ${r.total}점 → ${r2.total}점</b><br>${t.cut.map(x => `${esc(x[0])} ${Math.round(x[1])}%를 ${x[2]}%로`).join(', ')} 줄이고, 그 돈은 SGOV(달러 현금)로 두기. 폭락 때 −${c}%가 −${Math.round(r2.crash * 100)}%로 줄어요.</p>` : ''}
+  <details class="sub" ${wasOpen ? 'open' : ''}><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">점수 자세히</button></summary>${r.parts.map(x => `<div class="row fact"><span>${x[0]}</span><span>${x[1]} / ${x[2]}</span></div>`).join('')}${r.fix.map(x => `<p style="margin-top:6px">${esc(x)}</p>`).join('')}<p style="margin-top:6px">${j ? `${j.type} 기준 점수예요.` : '질문에 답하기 전이라 가장 넉넉한 적극형 기준으로 매긴 점수예요.'} 수익을 예측하지 않아요. 최근 2년 움직임으로 어림한 값이에요.</p></details>
+  ${miss ? `<p class="sub">수량을 안 넣은 종목 ${miss}개는 빠졌어요.</p>` : ''}${j ? '' : '<button type="button" class="lite" data-test>질문 5개에 답하고 비교하기</button>'}</div>`;
 }
 $('mine').addEventListener('toggle', e => { const s = e.target.dataset?.s; if (s) e.target.open ? open.add(s) : open.delete(s); }, true);
 $('mine').addEventListener('input', e => { const i = e.target.dataset.more; if (i == null) return; const h = mine[i], x = S.get(h.s), k = num(e.target.value); if (!(k > 0)) return $('res-' + i).textContent = '평단가를 계산해 드려요'; const v = average(h.avg, h.qty, x.p, k); $('res-' + i).textContent = `평단가 ${cash(v, h.s)}, ${v > x.p ? '본전까지 ' + pct(v / x.p - 1) : '현재가가 더 높아요'} (${cash(x.p * k, h.s)} 필요)`; });
@@ -350,7 +412,7 @@ async function openKey(code, keys) {
   return C.importKey('pkcs8', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
 }
 function show(data, stay) {
-  app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf, loss]) => ({ s, name, p, c, ma, hi, vol, lev, etf, loss, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
+  app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf, loss]) => ({ s, name, p, c, ma, hi, lo, rsi, vol, lev, etf, loss, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
   const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
   const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
   market(); picks(); news(); my(); if (stay) return draw(); asking = false; route();

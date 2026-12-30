@@ -30,7 +30,8 @@
     return round([...b.map(([s, w]) => [s, w / sum * (100 - used)]), ...add]).sort((a, b) => b[1] - a[1]);
   }
   // info(s): {name, loss 폭락 때 예상 하락 0~1, vol, lev, etf}  week(s): 주간 수익률 배열(없는 주는 null) 또는 null
-  function score(W, me, info, week) {
+  // own: 막대로 짠 것이 아니라 실제로 가진 주식일 때
+  function score(W, me, info, week, own) {
     const type = me ? me.type : '균형형', limit = LIMIT[type], may = me && me.lev ? 20 : 0;
     const X = W.map(([s, w]) => ({ s, w: w / 100, ...info(s) })), fix = [];
     const crash = X.reduce((a, x) => a + x.w * x.loss, 0);
@@ -51,9 +52,9 @@
       spread = tot > 0 ? 15 * clamp((sum / Math.sqrt(tot) - 1) / .3) : 0;
     }
     const pc = x => Math.round(x * 100) + '%';
-    const big = X.filter(x => !ORDER.includes(x.s)).sort((a, b) => b.w * b.loss - a.w * a.loss)[0], cut = big && big.w * big.loss > crash * .25;   // 넣은 종목이 원인이면 막대가 아니라 그 종목을 줄이라고 한다
-    if (crash > limit && fall < 36) fix.push([40 - fall, `폭락 때 ${pc(crash)} 떨어질 수 있어요. ${type}은 ${pc(limit)} 안쪽이 좋아요. ${cut ? big.name + ' 비중을 줄여 보세요.' : '막대를 안정 쪽으로 옮겨 보세요.'}`]);
-    if (timid) fix.push([10, '성향보다 많이 안전해요. 막대를 공격 쪽으로 조금 옮겨도 돼요.']);
+    const big = X.filter(x => own || !ORDER.includes(x.s)).sort((a, b) => b.w * b.loss - a.w * a.loss)[0], cut = big && big.w * big.loss > crash * .25;   // 넣은 종목이 원인이면 막대가 아니라 그 종목을 줄이라고 한다
+    if (crash > limit && fall < 36) fix.push([40 - fall, `폭락 때 ${pc(crash)} 떨어질 수 있어요. ${type}은 ${pc(limit)} 안쪽이 좋아요. ${cut ? big.name + ' 비중을 줄여 보세요.' : own ? 'SGOV 같은 현금 상품을 섞어 보세요.' : '막대를 안정 쪽으로 옮겨 보세요.'}`]);
+    if (timid) fix.push([10, own ? '성향보다 많이 안전해요. 지수 ETF를 조금 늘려도 돼요.' : '성향보다 많이 안전해요. 막대를 공격 쪽으로 조금 옮겨도 돼요.']);
     if (lev > may) fix.push([20 - boost, may ? `레버리지·인버스가 ${Math.round(real)}%예요. QLD 같은 지수 2배 상품만 20% 아래로 두세요.` : `${me ? type : '테스트 전'}에는 레버리지를 넣지 않는 게 좋아요. 지금 ${Math.round(real)}%예요.`]);
     if (focus < 24.5) fix.push([25 - focus, top.w > .1 ? `${top.name} 비중이 ${pc(top.w)}예요. 한 종목은 10% 아래가 좋아요.` : `개별 종목이 모두 ${pc(all)}예요. 30% 아래가 좋아요.`]);
     if (spread < 9 || twin) fix.push([15 - spread, twin ? `${twin[0].name}, ${twin[1].name} 둘은 거의 같이 움직여요. 하나만 두거나 국채와 금을 섞어 보세요.` : '비슷하게 움직이는 것끼리 모여 있어요. 국채나 금을 섞어 보세요.']);
@@ -61,6 +62,16 @@
     return { total, crash, parts: [['하락 견디기', fall, 40], ['한 종목 쏠림', focus, 25], ['레버리지', boost, 20], ['나눠 담기', spread, 15]].map(x => [x[0], Math.round(x[1]), x[2]]),
       word: total >= 85 ? '성향에 잘 맞아요' : total >= 65 ? '조금 손보면 좋아요' : '성향보다 위험해요', tone: total >= 85 ? 'ok' : total >= 65 ? 'warn' : 'bad', fix: fix.sort((a, b) => b[0] - a[0]).map(x => x[1]) };
   }
-  const api = { ORDER, START, LIMIT, base, weights, score };
+  // 폭락 때 예상 하락으로 지금 계좌의 성향을 부른다
+  const kind = crash => crash <= .2 ? '안정형' : crash <= .35 ? '균형형' : crash <= .5 ? '적극형' : '초공격형';
+  // 줄여 본 모습: 레버리지·인버스는 합쳐 20%, 한 종목은 20%까지. 남는 몫은 SGOV
+  function trim(W, info) {
+    const X = W.map(([s, w]) => ({ s, w, ...info(s) })), lev = X.filter(x => x.lev !== 1).reduce((a, x) => a + x.w, 0), cut = [];
+    if (lev > 20.5) cut.push(['레버리지', lev, 20]);
+    let left = 0; const out = X.map(x => { let w = x.lev !== 1 && lev > 20.5 ? x.w * 20 / lev : x.w; if (!x.etf && w > 20.5) { cut.push([x.name, w, 20]); w = 20; } left += x.w - w; return [x.s, w]; });
+    const g = out.find(x => x[0] === 'SGOV'); if (left > 0) g ? g[1] += left : out.push(['SGOV', left]);
+    return { W: out, cut };
+  }
+  const api = { kind, trim, ORDER, START, LIMIT, base, weights, score };
   if (typeof module !== 'undefined') module.exports = api; else root.Port = api;
 })(this);
