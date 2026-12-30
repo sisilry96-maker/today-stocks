@@ -53,6 +53,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 .calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
 #acc .fact,#mine .fact{min-height:40px;padding:7px 0;font-size:15px}.fact>span:first-child{color:var(--sub)}.fact>span:last-child{color:var(--ink)}.fact b.ok{color:var(--ok)}.fact b.warn{color:var(--warn)}.fact b.bad{color:var(--bad)}.fact b.mute{color:var(--sub)}
 .why{background:var(--bg);border-radius:14px;padding:14px 16px;color:var(--ink)}.why ol,.why ul{margin:6px 0 12px;padding-left:20px}.why ul{list-style:none;padding:0}.why li+li{margin-top:6px}.why p:last-child{color:var(--sub)}
+#go{width:100%;min-height:54px;margin-top:14px;font-size:18px}#add.more #addBtn{background:var(--field);color:var(--blue);border:1px solid var(--line)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
 #tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
 .pf{padding:10px 0;border-top:1px solid var(--line)}.pf:first-child{border-top:0}.pf .top{font-size:17px}.pf i{display:block;height:8px;border-radius:4px;background:var(--blue);margin:6px 0 4px}
@@ -111,13 +112,16 @@ dialog a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-
   <h1 id="sum">내 주식</h1><p class="lead" id="sumSub"></p>
   <div id="acc" hidden></div>
   <div class="card" id="mine" hidden></div>
+  <p id="editRow" hidden><button type="button" class="lite" id="editBtn">종목 추가하거나 고치기</button></p>
+  <div class="card" id="draft" hidden></div>
   <form class="card" id="add" autocomplete="off">
     <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" hidden></div></div>
     <div><label for="f-avg">평단가 <span id="cur"></span></label><input id="f-avg" inputmode="decimal" placeholder="예: 180.5"></div>
     <div><label for="f-qty">수량 (넣으면 점수도 나와요)</label><input id="f-qty" inputmode="decimal" placeholder="예: 10"></div>
     <p class="w" id="err" role="alert" hidden></p>
-    <button class="w">조언 보기</button>
+    <button class="w" id="addBtn">추가하기</button>
   </form>
+  <button type="button" id="go" hidden></button>
   <p class="foot">넣은 내용은 이 휴대폰에만 저장되고 아무에게도 보내지 않아요. 사파리 방문 기록을 지우거나 오래 안 열면 지워질 수 있으니 아래에서 복사해 두세요.</p>
   <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">내 목록 복사 · 다시 넣기</button></summary>
     <label for="f-back">복사해 둔 글을 여기에 붙여 넣으세요</label><textarea id="f-back" rows="3"></textarea>
@@ -132,7 +136,7 @@ dialog a{display:block;color:inherit;text-decoration:none;padding:12px 0;border-
 <a href="#mine"><svg viewBox="0 0 24 24"><path d="M4 8h16v11H4zM8 8V5h8v3M4 13h16"/></svg>내 주식</a>
 </div></nav>
 <dialog id="help" aria-labelledby="helpT"><h1 id="helpT" tabindex="-1" style="font-size:26px">이렇게 쓰세요</h1>
-<a href="#mine"><b>1. 내 주식 넣고 평가받기</b><span>아래 <b>내 주식</b>에서 종목, 평단가, 수량을 넣으세요. 계좌 점수와 종목별 의견이 나와요. 종목을 누르면 이유까지 보여요.</span></a>
+<a href="#mine"><b>1. 내 주식 넣고 평가받기</b><span>아래 <b>내 주식</b>에서 종목을 모두 추가한 뒤 <b>조언 한 번에 보기</b>를 누르세요. 계좌 점수와 종목별 의견이 나와요. 종목을 누르면 이유까지 보여요.</span></a>
 <a href="#market"><b>2. 지금 시장 보기</b><span>아래 <b>시황</b>에서 점수를 보세요. 65점부터 상승장, 35점 아래면 하락장에 가까워요. 바로 밑에 지금 어떻게 하면 좋은지 나와요.</span></a>
 <a href="#picks"><b>3. 나에게 맞는 비중 짜기</b><span>아래 <b>추천</b>에서 안정과 공격 사이 막대를 옮기고 종목을 넣고 빼 보세요. 점수가 바로 바뀌어요.</span></a>
 <a href="#news"><b>4. 뉴스 보기</b><span>아래 <b>뉴스</b>에는 내 성향에 맞는 소식이 먼저 나와요.</span></a>
@@ -335,6 +339,14 @@ function who() {
 const krw = (x, s) => isK(s) ? x : x * app.krw;
 function my() {
   const L = mine.map(h => ({ ...h, x: S.get(h.s) })), val = L.filter(h => h.x && h.qty), tot = val.reduce((a, h) => a + krw(h.x.p * h.qty, h.s), 0), cost = val.reduce((a, h) => a + krw(h.avg * h.qty, h.s), 0), full = L.length > 1 && val.length === L.length, acc = account();
+  if (!mine.length) editing = true;
+  $('add').hidden = !editing; $('add').classList.toggle('more', mine.length > 0); $('editRow').hidden = editing; $('go').hidden = $('draft').hidden = !editing || !mine.length; $('go').textContent = `조언 한 번에 보기 (${mine.length}개)`;
+  if (editing) {                                         // 넣는 중: 목록만 짧게 보여 주고 조언은 아직
+    $('sum').textContent = '내 주식'; $('sumSub').textContent = mine.length ? '가진 종목을 모두 추가한 다음 조언을 보세요.' : '가진 종목을 하나씩 추가한 다음, 조언을 한 번에 볼 수 있어요.';
+    $('acc').hidden = $('mine').hidden = true;
+    $('draft').innerHTML = L.map((h, i) => `<div class="row"><span><b>${esc(h.x?.name || code(h.s))}</b><br><span class="sub">평단가 ${cash(h.avg, h.s)} · ${h.qty ? h.qty.toLocaleString('ko-KR') + '주' : '수량 없음'}</span></span><span><button type="button" class="lite" data-edit="${i}">고치기</button> &nbsp; <button type="button" class="lite" data-del="${i}">빼기</button></span></div>`).join('');
+    return;
+  }
   drawAcc(acc, L.filter(h => h.x && !h.qty).length);
   for (const h of L) if (h.x) h.a = advise(h.x, h.avg, full ? krw(h.x.p * h.qty, h.s) / tot : null, app.market.state, me(), acc && acc.share);
   const care = L.filter(h => h.a && ['warn', 'bad'].includes(h.a.tone)).length;
@@ -392,7 +404,8 @@ function drawAcc(acc, miss) {
 }
 $('mine').addEventListener('toggle', e => { const s = e.target.dataset?.s; if (s) e.target.open ? open.add(s) : open.delete(s); }, true);
 $('mine').addEventListener('input', e => { const i = e.target.dataset.more; if (i == null) return; const h = mine[i], x = S.get(h.s), k = num(e.target.value); if (!(k > 0)) return $('res-' + i).textContent = '평단가를 계산해 드려요'; const v = average(h.avg, h.qty, x.p, k); $('res-' + i).textContent = `평단가 ${cash(v, h.s)}, ${v > x.p ? '본전까지 ' + pct(v / x.p - 1) : '현재가가 더 높아요'} (${cash(x.p * k, h.s)} 필요)`; });
-$('mine').addEventListener('click', e => { const { del, edit } = e.target.dataset; if (del != null) { const i = +del, h = mine.splice(i, 1)[0]; save(); my(); toast('지웠어요', () => { mine.splice(i, 0, h); save(); my(); }); } if (edit != null) { const h = mine[edit]; $('f-stock').value = label(S.get(h.s)); $('f-avg').value = h.avg; $('f-qty').value = h.qty ?? ''; cur(); $('add').scrollIntoView({ block: 'center' }); $('f-avg').focus(); } });
+let editing = !mine.length;
+for (const box of ['mine', 'draft']) $(box).addEventListener('click', e => { const { del, edit } = e.target.dataset; if (del != null) { const i = +del, h = mine.splice(i, 1)[0]; save(); my(); toast('지웠어요', () => { mine.splice(i, 0, h); save(); my(); }); } if (edit != null) { const h = mine[edit]; if (!S.has(h.s)) return toast('지금 시세를 받지 못해 고칠 수 없어요.'); editing = true; my(); $('f-stock').value = label(S.get(h.s)); $('f-avg').value = h.avg; $('f-qty').value = h.qty ?? ''; cur(); $('add').scrollIntoView({ block: 'center' }); $('f-avg').focus(); } });
 let tt; function toast(t, undo) { clearTimeout(tt); $('toast').innerHTML = esc(t) + (undo ? '<button type="button">되돌리기</button>' : '&nbsp;&nbsp;'); $('toast').hidden = false; if (undo) $('toast').lastChild.onclick = () => { undo(); $('toast').hidden = true; }; tt = setTimeout(() => $('toast').hidden = true, 5000); }
 
 const num = v => parseFloat(String(v).replace(/[,\s$원]/g, '')), norm = t => t.toLowerCase().replace(/\s/g, ''), label = x => `${x.name} · ${code(x.s)}`;
@@ -406,15 +419,19 @@ $('f-put').addEventListener('input', () => { const r = find($('f-put').value); $
 $('sug2').addEventListener('click', e => { const b = e.target.closest('button'); if (b) put(b.dataset.s); });
 $('put').addEventListener('submit', e => { e.preventDefault(); const r = find($('f-put').value); r.length ? put(r[0].s) : toast('찾는 종목이 없어요.'); });
 addEventListener('click', e => { if (!e.target.closest('.w')) { shut(); $('sug2').hidden = true; } }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
-$('add').addEventListener('submit', e => {
-  e.preventDefault(); shut(); const x = chosen(), avg = num($('f-avg').value), qt = $('f-qty').value.trim(), qty = qt ? num(qt) : null;
+function addStock() {
+  shut(); const x = chosen(), avg = num($('f-avg').value), qt = $('f-qty').value.trim(), qty = qt ? num(qt) : null;
   const bad = !x ? '목록에서 종목을 골라 주세요.' : !(avg > 0) ? '평단가를 숫자로 넣어 주세요.' : qt && !(qty > 0) ? '수량을 숫자로 넣어 주세요.' : '';
-  $('err').textContent = bad; $('err').hidden = !bad; if (bad) return;
-  const h = { s: x.s, avg, qty }, i = mine.findIndex(m => m.s === x.s); i < 0 ? mine.push(h) : mine[i] = h; open.clear(); open.add(x.s); save(); my(); e.target.reset(); cur(); document.activeElement?.blur(); document.querySelector(`[data-s="${CSS.escape(x.s)}"]`)?.scrollIntoView({ block: 'center' });
-  const r = x.p / avg; if (r > 20 || r < .05) toast('평단가가 현재가와 많이 달라요. 달러·원을 확인해 주세요.');
-});
+  $('err').textContent = bad; $('err').hidden = !bad; if (bad) return false;
+  const h = { s: x.s, avg, qty }, i = mine.findIndex(m => m.s === x.s); i < 0 ? mine.push(h) : mine[i] = h; save(); my(); $('add').reset(); cur();
+  const k = x.p / avg; toast(k > 20 || k < .05 ? '평단가가 현재가와 많이 달라요. 달러·원을 확인해 주세요.' : `${x.name} ${i < 0 ? '추가했어요' : '고쳤어요'}`);
+  return true;
+}
+$('add').addEventListener('submit', e => { e.preventDefault(); if (addStock()) document.activeElement?.blur(); });
+$('go').onclick = () => { if ($('f-stock').value.trim() && !addStock()) return $('err').scrollIntoView({ block: 'center' }); editing = false; open.clear(); my(); scrollTo(0, 0); };   // 쓰다 만 칸이 있으면 먼저 추가
+$('editBtn').onclick = () => { editing = true; my(); scrollTo(0, 0); };
 $('copy').onclick = async () => { const t = JSON.stringify(mine); $('f-back').value = t; try { await navigator.clipboard.writeText(t); toast('복사했어요. 메모장에 붙여 두세요.'); } catch { $('f-back').select(); toast('위 글을 길게 눌러 복사해 주세요.'); } };
-$('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back').value)); } catch { } if (!a.length) return toast('목록을 읽지 못했어요.'); const was = mine; mine = a; save(); my(); toast('목록을 바꿨어요', () => { mine = was; save(); my(); }); };
+$('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back').value)); } catch { } if (!a.length) return toast('목록을 읽지 못했어요.'); const was = mine; mine = a; editing = false; save(); my(); toast('목록을 바꿨어요', () => { mine = was; save(); my(); }); };
 
 // 자료는 잠겨서 온다. 코드 → (느린 계산) → 열쇠 → 자료. 코드는 이 휴대폰에만 남는다
 const CK = 'my-code-v1', raw = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
