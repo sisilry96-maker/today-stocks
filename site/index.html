@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>오늘의 주식</title>
-<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 입장 코드를 넣어야 열리고, 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단하고 ETF 비중(포트폴리오)과 금액을 추천한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
+<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 입장 코드를 넣어야 열리고, 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단하고 ETF 비중(포트폴리오)과 금액을 추천한다. 안정·공격 막대와 종목 넣고 빼기로 바꾸면 점수가 나온다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="오늘의 주식">
@@ -47,13 +47,16 @@ input,textarea{width:100%;font:inherit;font-size:17px;color:var(--ink);backgroun
 button{font:inherit;font-weight:650;border:0;border-radius:12px;min-height:46px;padding:8px 16px;background:var(--btn);color:#fff;cursor:pointer}
 button.lite{background:none;color:var(--blue);padding:8px 4px}
 :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
-#sug{position:absolute;inset:100% 0 auto;background:var(--field);border:1px solid var(--line);border-radius:12px;z-index:4;margin-top:4px;overflow:hidden;box-shadow:0 8px 24px #0003}
-#sug button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;color:var(--ink);font-weight:500;border-radius:0;text-align:left;border-top:1px solid var(--line)}#sug small{color:var(--sub);flex:none}
+.sug{position:absolute;inset:100% 0 auto;background:var(--field);border:1px solid var(--line);border-radius:12px;z-index:4;margin-top:4px;overflow:hidden;box-shadow:0 8px 24px #0003}
+.sug button{display:flex;justify-content:space-between;gap:10px;width:100%;background:none;color:var(--ink);font-weight:500;border-radius:0;text-align:left;border-top:1px solid var(--line)}.sug small{color:var(--sub);flex:none}
 #err{color:var(--bad);font-size:15px}
 .calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
 #tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
 .pf{padding:10px 0;border-top:1px solid var(--line)}.pf:first-child{border-top:0}.pf .top{font-size:17px}.pf i{display:block;height:8px;border-radius:4px;background:var(--blue);margin:6px 0 4px}
+#s-num{font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+input[type=range]{padding:0;border:0;background:none;min-height:44px;accent-color:var(--btn);margin:0}.ends{display:flex;justify-content:space-between;font-size:15px;font-weight:600;color:var(--sub)}
+.pf .top{align-items:center}.pf button{min-height:44px;min-width:44px}.step{display:flex;align-items:center;gap:2px}
 .testing nav,.testing #legal{display:none}
 .foot{margin-top:28px;font-size:14px;color:var(--sub)}
 </style>
@@ -80,9 +83,15 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 <section id="p-picks" hidden>
   <h1>추천 종목</h1><p class="lead" id="pickLead"></p>
   <div class="card do" id="fit"></div>
-  <div id="myPf" hidden><h2>내 포트폴리오</h2><div class="card" id="pf"></div>
+  <div id="myPf" hidden><h2>내 포트폴리오 점수</h2>
+  <div class="card" style="padding:16px 18px"><p aria-live="polite"><span id="s-num"></span> <span class="badge" id="s-word"></span></p><p id="s-fix" style="margin-top:4px"></p>
+    <label for="f-risk" class="ends" style="margin:16px 0 0"><span>안정</span><span>공격</span></label><input type="range" id="f-risk" min="0" max="100" step="5" aria-label="안정에서 공격까지">
+    <details class="sub"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">점수 자세히</button></summary><div id="s-parts"></div><p style="margin-top:8px">내 성향에 맞는지 보는 점수예요. 수익을 예측하지 않아요. 최근 2년 움직임으로 어림한 값이에요.</p></details></div>
+  <form class="card" id="put" autocomplete="off" style="display:block;padding:14px 18px 16px"><div class="w"><label for="f-put">넣고 싶은 종목</label><input id="f-put" placeholder="애플, 삼성전자, SCHD" enterkeyhint="done" role="combobox" aria-expanded="false" aria-controls="sug2"><div class="sug" id="sug2" hidden></div></div></form>
+  <div class="card" id="pf"></div>
+  <p><button type="button" class="lite" id="reset" hidden>추천 비중으로 되돌리기</button></p>
   <div class="card" style="padding:14px 18px 16px"><label for="f-money">넣을 돈 (원)</label><input id="f-money" inputmode="numeric" placeholder="예: 1,000,000"><p class="sub" id="lose" style="margin-top:10px"></p></div>
-  <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">이 비중은 어떻게 정했나요?</button></summary><p id="pfHow"></p></details></div>
+  <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">추천 비중은 어떻게 정했나요?</button></summary><p id="pfHow"></p></details></div>
   <h2>이번 달 먼저 살 것</h2><div class="card" id="steady"></div>
   <h2>살펴볼 종목</h2>
   <p class="weak">이 종목들은 근거가 약해요. 과거에 같은 조건으로 골랐을 때 20일 뒤 시장보다 나았던 비율이 47~51%로, 아무 종목이나 고른 것과 비슷했어요. 사라는 뜻이 아니라 살펴볼 목록이에요.</p>
@@ -95,7 +104,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
   <h1 id="sum">내 주식</h1><p class="lead" id="sumSub"></p>
   <div class="card" id="mine" hidden></div>
   <form class="card" id="add" autocomplete="off">
-    <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div id="sug" hidden></div></div>
+    <div class="w"><label for="f-stock">종목 이름이나 코드</label><input id="f-stock" placeholder="애플, 삼성전자, SCHD" enterkeyhint="next" role="combobox" aria-expanded="false" aria-controls="sug"><div class="sug" id="sug" hidden></div></div>
     <div><label for="f-avg">평단가 <span id="cur"></span></label><input id="f-avg" inputmode="decimal" placeholder="예: 180.5"></div>
     <div><label for="f-qty">수량 (안 넣어도 돼요)</label><input id="f-qty" inputmode="decimal" placeholder="예: 10"></div>
     <p class="w" id="err" role="alert" hidden></p>
@@ -117,6 +126,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 <div id="toast" hidden role="status"></div>
 <script src="advice.js"></script>
 <script src="profile.js"></script>
+<script src="portfolio.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), KEY = 'my-stocks-v1';
@@ -203,15 +213,57 @@ const newsFind = s => `<p><a href="https://news.google.com/search?q=${encodeURIC
 const WHAT = { QQQ: '나스닥 100 전체를 사는 ETF', SCHD: '배당을 꾸준히 주는 미국 기업 ETF', TLT: '미국 장기 국채 ETF. 금리가 오르면 떨어져요', GLDM: '금값을 따라가는 ETF', SGOV: '3개월 이하 미국 국채 ETF, 달러를 넣어 두는 용도', QLD: '나스닥 100의 하루 움직임을 2배로 따라가는 ETF' };
 const MK = 'my-money-v1'; let money = 0; try { money = +localStorage.getItem(MK) || 0; } catch { }
 const waitQ = () => app && app.steady.mode !== 'up';
-function pfRows(type, full) {
+const wait = s => s === 'QLD' && waitQ() ? '. <b>지금은 이 몫을 SGOV로 두고 기다리세요</b>' : '';
+function pfRows(type) {
   const w = Profile.PORT[type].w, top = Math.max(...w.map(x => x[1]));
-  return w.map(([s, n]) => `<div class="pf"><div class="top"><span>${s}</span><span>${n}%${full && money ? ` <span class="sub">${won(money * n / 100)}</span>` : ''}</span></div><i style="width:${n / top * 100}%"></i><p class="sub">${WHAT[s]}${s === 'QLD' && waitQ() ? '. <b>지금은 이 몫을 SGOV로 두고 기다리세요</b>' : ''}</p></div>`).join('');
+  return w.map(([s, n]) => `<div class="pf"><div class="top"><span>${s}</span><span>${n}%</span></div><i style="width:${n / top * 100}%"></i><p class="sub">${WHAT[s]}${wait(s)}</p></div>`).join('');
 }
-function port() {
+// 직접 짜는 포트폴리오: 막대 위치, 뺀 기본 ETF, 넣은 종목
+const PK = 'my-mix-v1'; let mix = null, hist = null, histOf = 0;
+try { const m = JSON.parse(localStorage.getItem(PK)); if (m && m.risk >= 0 && m.risk <= 100 && Array.isArray(m.off) && Array.isArray(m.add)) mix = { type: m.type, risk: +m.risk, off: m.off.filter(x => Port.ORDER.includes(x)), add: m.add.filter(x => x && typeof x.s === 'string' && x.w > 0 && x.w <= 100).map(x => ({ s: x.s, w: +x.w })).slice(0, 10) }; } catch { }
+const mixSave = () => { try { localStorage.setItem(PK, JSON.stringify(mix)); } catch { } };
+const wk = a => Array.from(a, v => v === -128 ? null : v / 200);
+const week = s => app.base?.[s] ? wk(app.base[s]) : hist && histOf === app.made && S.has(s) ? wk(hist.d.subarray(rows.indexOf(S.get(s)) * hist.n, (rows.indexOf(S.get(s)) + 1) * hist.n)) : null;
+let getting = null, getHist = null;                      // 종목을 직접 넣을 때만 움직임 자료(약 1MB)를 받는다
+function needHist() {
+  if (getting || !getHist || histOf === app.made || !mix.add.some(x => !app.base?.[x.s])) return;
+  getting = getHist().then(h => { if (h && h.made === app.made) { hist = { n: h.n, d: new Int8Array(raw(h.d).buffer) }; histOf = h.made; } }).catch(() => { }).finally(() => { getting = null; port(true); });
+}
+function port(done) {
   const j = me(), show = j && !j.soon; $('myPf').hidden = !show; if (!show) return;
-  const p = Profile.PORT[j.type]; $('pf').innerHTML = pfRows(j.type, true);
-  $('lose').textContent = `과거 가장 나빴을 때 ${p.worst}% 떨어졌` + (money ? `어요. 그때라면 ${won(money)}이 ${won(money * (1 - p.worst / 100))}까지 줄어요. ` : '고, ') + `다시 회복하는 데 길게는 ${p.back} 걸렸어요.`;
-  $('pfHow').textContent = `주식, 국채, 금을 섞어 한쪽이 크게 떨어져도 덜 흔들리게 단순하게 정했어요. 2007년부터 해마다 1월에 비중을 다시 맞췄다고 계산하면 1년에 평균 ${p.year}%쯤 올랐어요. 미국 주식이 유난히 좋았던 시기라 앞으로는 이보다 낮을 수 있어요. 달러 기준이고 환율, 세금, 수수료는 빠져 있어요.`;
+  if (!mix) mix = { type: j.type, risk: Port.START[j.type], off: [], add: [] };
+  if (mix.type !== j.type) { mix.type = j.type; mix.risk = Port.START[j.type]; mixSave(); }
+  const p = Profile.PORT[j.type], gone = mix.add.filter(x => !S.has(x.s)), W = Port.weights({ ...mix, add: mix.add.filter(x => S.has(x.s)) });
+  if (done !== true) needHist();
+  $('f-risk').value = mix.risk; $('reset').hidden = !(mix.off.length || mix.add.length || mix.risk !== Port.START[j.type]);
+  const top = Math.max(1, ...W.map(x => x[1])), own = new Map(mix.add.map(x => [x.s, x]));
+  $('pf').innerHTML = W.map(([s, n]) => { const x = S.get(s), nm = WHAT[s] ? s : x.name; return `<div class="pf"><div class="top"><span>${esc(nm)}</span><span class="step">${own.has(s) ? `<button type="button" class="lite" data-less="${esc(s)}" aria-label="${esc(nm)} 줄이기">−</button>${n}%<button type="button" class="lite" data-more="${esc(s)}" aria-label="${esc(nm)} 늘리기">+</button>` : n + '%'}<button type="button" class="lite" data-out="${esc(s)}" aria-label="${esc(nm)} 빼기">빼기</button></span></div><i style="width:${n / top * 100}%"></i><p class="sub">${money ? won(money * n / 100) + (WHAT[s] ? ' · ' : '') : ''}${WHAT[s] || ''}${wait(s)}</p></div>`; }).join('') + gone.map(x => `<div class="pf"><div class="top"><span>${esc(code(x.s))} <span class="sub">시세를 받지 못했어요</span></span><button type="button" class="lite" data-out="${esc(x.s)}">빼기</button></div></div>`).join('') || '<p style="padding:14px 0">비어 있어요. 종목을 넣어 주세요.</p>';
+  if (!W.length) { $('s-num').textContent = ''; $('s-word').textContent = ''; $('s-fix').textContent = '종목을 넣으면 점수가 나와요.'; $('s-parts').innerHTML = $('lose').textContent = ''; return; }
+  const r = Port.score(W, j, s => { const x = S.get(s); return { name: WHAT[s] ? s : x.name, loss: x.loss ?? (x.etf ? .5 : .7), vol: x.vol, lev: x.lev, etf: x.etf }; }, week);
+  $('s-num').textContent = r.total + '점'; $('s-word').textContent = r.word; $('s-word').className = 'badge ' + r.tone;
+  $('s-fix').textContent = getting ? '넣은 종목의 움직임을 확인하는 중이에요.' : r.fix[0] || '이대로 두면 돼요.';
+  $('s-parts').innerHTML = r.parts.map(x => `<div class="row" style="min-height:44px;padding:6px 0"><span>${x[0]}</span><span>${x[1]} / ${x[2]}</span></div>`).join('') + r.fix.slice(1).map(t => `<p style="margin-top:6px">${esc(t)}</p>`).join('') + (!getting && W.some(x => !week(x[0])) ? '<p style="margin-top:6px">움직임 자료가 없는 종목은 나눠 담기 계산에서 빠졌어요.</p>' : '');
+  const c = Math.round(r.crash * 100); $('lose').textContent = `2008년 같은 폭락이 오면 약 ${c}% 떨어질 수 있어요.` + (money ? ` ${won(money)}이 ${won(money * (1 - c / 100))}까지 줄어드는 셈이에요.` : '');
+  $('pfHow').textContent = `${j.type} 추천 비중은 주식, 국채, 금을 섞어 단순하게 정했어요. 2007년부터 해마다 1월에 비중을 다시 맞췄다고 계산하면 1년에 평균 ${p.year}%쯤 올랐고, 가장 나빴을 때 ${p.worst}% 떨어졌고, 회복하는 데 길게는 ${p.back} 걸렸어요. 미국 주식이 유난히 좋았던 시기라 앞으로는 이보다 낮을 수 있어요. 달러 기준이고 환율, 세금, 수수료는 빠져 있어요. 막대를 옮기거나 종목을 바꾸면 이 숫자는 맞지 않아요.`;
+}
+const change = f => { const was = JSON.stringify(mix); f(); mixSave(); port(); return () => { mix = JSON.parse(was); mixSave(); port(); }; };
+$('f-risk').addEventListener('input', e => change(() => { mix.risk = +e.target.value; }));
+$('reset').onclick = () => { const undo = change(() => { mix = { type: mix.type, risk: Port.START[mix.type], off: [], add: [] }; }); toast('추천 비중으로 되돌렸어요', undo); };
+$('pf').addEventListener('click', e => {
+  const { less, more, out } = e.target.dataset, x = mix && mix.add.find(x => x.s === (less || more));
+  if (out) toast('뺐어요', change(() => { if (mix.add.some(x => x.s === out)) mix.add = mix.add.filter(x => x.s !== out); else mix.off.push(out); }));
+  if (!x) return; const s = x.s, k = less ? 'less' : 'more';
+  if (less && x.w <= 5) return toast('더 줄이려면 빼기를 눌러 주세요.');
+  if (more && mix.add.reduce((a, x) => a + x.w, 0) >= 100) return toast('넣은 종목이 이미 100%예요.');
+  change(() => { x.w += less ? -5 : 5; }); document.querySelector(`#pf [data-${k}="${CSS.escape(s)}"]`)?.focus({ preventScroll: true });
+});
+function put(s) {
+  $('f-put').value = ''; $('sug2').hidden = true; $('f-put').setAttribute('aria-expanded', 'false'); $('f-put').blur();
+  const x = S.get(s), used = mix.add.reduce((a, x) => a + x.w, 0);
+  if (mix.off.includes(s)) toast('다시 넣었어요', change(() => { mix.off = mix.off.filter(x => x !== s); }));
+  else if (mix.add.some(x => x.s === s) || Port.weights(mix).some(x => x[0] === s)) toast('이미 들어 있어요.');
+  else if (mix.add.length >= 10 || used >= 100) toast('더 넣으려면 먼저 하나를 빼 주세요.');
+  else toast(`${x.name} 넣었어요`, change(() => { mix.add.push({ s, w: Math.min(10, 100 - used) }); }));
 }
 $('f-money').value = money ? money.toLocaleString('ko-KR') : '';
 $('f-money').addEventListener('input', e => { const v = +e.target.value.replace(/\D/g, '').slice(0, 12); money = v; e.target.value = v ? v.toLocaleString('ko-KR') : ''; try { localStorage.setItem(MK, v); } catch { } port(); });
@@ -267,7 +319,10 @@ const cur = () => { const x = chosen(); $('cur').textContent = x ? (isK(x.s) ? '
 function shut() { $('sug').hidden = true; $('f-stock').setAttribute('aria-expanded', 'false'); }
 $('f-stock').addEventListener('input', () => { const r = rows.find(x => label(x) === $('f-stock').value) ? [] : find($('f-stock').value); $('sug').innerHTML = r.map(x => `<button type="button" data-s="${esc(x.s)}"><span>${esc(x.name)}</span><small>${esc(code(x.s))}</small></button>`).join(''); $('sug').hidden = !r.length; $('f-stock').setAttribute('aria-expanded', String(!!r.length)); cur(); });
 $('sug').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; $('f-stock').value = label(S.get(b.dataset.s)); shut(); cur(); $('f-avg').focus(); });
-addEventListener('click', e => { if (!e.target.closest('.w')) shut(); }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
+$('f-put').addEventListener('input', () => { const r = find($('f-put').value); $('sug2').innerHTML = r.map(x => `<button type="button" data-s="${esc(x.s)}"><span>${esc(x.name)}</span><small>${esc(code(x.s))}</small></button>`).join(''); $('sug2').hidden = !r.length; $('f-put').setAttribute('aria-expanded', String(!!r.length)); });
+$('sug2').addEventListener('click', e => { const b = e.target.closest('button'); if (b) put(b.dataset.s); });
+$('put').addEventListener('submit', e => { e.preventDefault(); const r = find($('f-put').value); r.length ? put(r[0].s) : toast('찾는 종목이 없어요.'); });
+addEventListener('click', e => { if (!e.target.closest('.w')) { shut(); $('sug2').hidden = true; } }); addEventListener('keydown', e => { if (e.key === 'Escape') shut(); });
 $('add').addEventListener('submit', e => {
   e.preventDefault(); shut(); const x = chosen(), avg = num($('f-avg').value), qt = $('f-qty').value.trim(), qty = qt ? num(qt) : null;
   const bad = !x ? '목록에서 종목을 골라 주세요.' : !(avg > 0) ? '평단가를 숫자로 넣어 주세요.' : qt && !(qty > 0) ? '수량을 숫자로 넣어 주세요.' : '';
@@ -280,18 +335,22 @@ $('restore').onclick = () => { let a = []; try { a = clean(JSON.parse($('f-back'
 
 // 자료는 잠겨서 온다. 코드 → (느린 계산) → 열쇠 → 자료. 코드는 이 휴대폰에만 남는다
 const CK = 'my-code-v1', raw = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+let had = null;                                          // 한 번 푼 열쇠는 앱이 열려 있는 동안 다시 쓴다
 async function unlock(code, keys, box) {
+  const C = crypto.subtle; if (had?.id !== code + keys.salt) { const pk = await openKey(code, keys); if (!pk) return null; had = { id: code + keys.salt, pk }; }
+  const dk = await C.importKey('raw', await C.decrypt('RSA-OAEP', had.pk, raw(box.k)), 'AES-GCM', false, ['decrypt']);
+  const zip = await C.decrypt({ name: 'AES-GCM', iv: raw(box.iv) }, dk, raw(box.d));
+  return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+async function openKey(code, keys) {
   const C = crypto.subtle, base = await C.importKey('raw', new TextEncoder().encode(code), 'PBKDF2', false, ['deriveKey']);
   const k = await C.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: raw(keys.salt), iterations: keys.iter }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
   let der; for (const w of keys.w) { try { der = await C.decrypt({ name: 'AES-GCM', iv: raw(w.iv) }, k, raw(w.d)); break; } catch { } }
   if (!der) return null;
-  const pk = await C.importKey('pkcs8', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
-  const dk = await C.importKey('raw', await C.decrypt('RSA-OAEP', pk, raw(box.k)), 'AES-GCM', false, ['decrypt']);
-  const zip = await C.decrypt({ name: 'AES-GCM', iv: raw(box.iv) }, dk, raw(box.d));
-  return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+  return C.importKey('pkcs8', der, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['decrypt']);
 }
 function show(data, stay) {
-  app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf]) => ({ s, name, p, c, ma, hi, vol, lev, etf, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
+  app = data.app; rows = data.stocks.map(([s, name, p, c, ma, hi, lo, rsi, vol, lev, etf, loss]) => ({ s, name, p, c, ma, hi, vol, lev, etf, loss, index: s === 'QLD' || s === 'SSO', k: norm(name) })); S = new Map(rows.map(x => [x.s, x]));
   const d = new Date(app.made * 1000); $('when').textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 ${d.getHours()}시 ${String(d.getMinutes()).padStart(2, '0')}분에 갱신한 자료예요.`;
   const days = Math.floor((Date.now() - d) / 864e5); if (days >= 3) { $('old').hidden = false; $('old').textContent = `${days}일 전 자료예요. 지금 시장과 다를 수 있어요.`; }
   market(); picks(); news(); my(); if (stay) return draw(); asking = false; route();
@@ -313,6 +372,7 @@ function show(data, stay) {
   if (saved) { for (const e of document.querySelectorAll('main>section')) e.hidden = e.id !== 'p-market'; } else ask('');
   const fetchAll = async () => { const get = async u => { const r = await fetch(u, { cache: 'no-cache' }); if (!r.ok) throw r.status; return r.json(); }; [keys, box] = await Promise.all([get('keys.json'), get('data.json')]); };
   let load = fetchAll();
+  getHist = async () => { const r = await fetch('hist.json', { cache: 'no-cache' }); if (!r.ok) throw r.status; return unlock(localStorage.getItem(CK) || '', keys, await r.json()); };
   const fail = e => { console.error(e); ask('자료를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.'); };
   load.catch(() => { });
   $('gate').addEventListener('submit', async e => {

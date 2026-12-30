@@ -37,4 +37,19 @@ A.ok(judge([0, 3, 3, 3, 3]).soon && !judge([1, 3, 3, 3, 3]).soon);
 for (const [k, p] of Object.entries(PORT)) { A.equal(p.w.reduce((a, x) => a + x[1], 0), 100); A.equal(p.w.some(x => x[0] === 'QLD'), k === '적극형'); }
 let n = 0; for (let i = 0; i < 1024; i++) { const a = [0, 1, 2, 3, 4].map(k => (i >> (2 * k)) & 3), j = judge(a); if (j.lev) { n++; A.equal(j.type, '적극형'); } else A.notEqual(j.type, '적극형'); }
 A.equal(judge([1, 2]), null);
+// 포트폴리오 점수
+const P = require('./site/portfolio.js'), LOSS = { QQQ: .6, QLD: .95, SCHD: .35, GLDM: .14, SGOV: 0, TLT: 0, NVDA: .95, KO: .35, TSLL: .95 };
+const inf = s => ({ name: s, loss: LOSS[s], vol: .2, lev: ['QLD', 'TSLL'].includes(s) ? 2 : 1, etf: !['NVDA', 'KO'].includes(s) }), pts = (m, me) => P.score(P.weights({ risk: 50, off: [], add: [], ...m }), me, inf, () => null);
+for (const [k, p] of Object.entries(PORT)) A.deepEqual(P.weights({ risk: P.START[k], off: [], add: [] }).map(x => x.join()).sort(), p.w.map(x => x.join()).sort());   // 막대 시작 자리 = 추천 비중
+let q = 0; for (let k = 0; k <= 100; k += 5) { const W = P.weights({ risk: k, off: [], add: [{ s: 'NVDA', w: 15 }] }), n = W.find(x => x[0] === 'QLD')?.[1] || 0; A.equal(W.reduce((a, x) => a + x[1], 0), 100); A.equal(W.find(x => x[0] === 'NVDA')[1], 15); A.ok(n >= q); q = n; }   // 공격 쪽일수록 QLD가 는다
+A.ok(!P.weights({ risk: 80, off: ['QLD'], add: [] }).some(x => x[0] === 'QLD'));
+A.deepEqual(P.weights({ risk: 0, off: P.ORDER, add: [] }), []);
+A.deepEqual(P.weights({ risk: 0, off: P.ORDER, add: [{ s: 'KO', w: 10 }] }), [['KO', 100]]);
+A.ok(pts({ add: [{ s: 'NVDA', w: 40 }] }, N).total < pts({ add: [{ s: 'NVDA', w: 10 }] }, N).total);
+A.ok(pts({ risk: 100 }, N).total < pts({ risk: 80 }, L).total);
+A.ok(pts({ risk: 80 }, N).fix.some(x => x.includes('레버리지')) && !pts({ risk: 80 }, L).fix.some(x => x.includes('레버리지')));
+A.ok(pts({ add: [{ s: 'TSLL', w: 20 }], risk: 50 }, L).fix.some(x => x.includes('레버리지')));
+A.ok(pts({ add: [{ s: 'NVDA', w: 40 }] }, N).fix.some(x => x.includes('NVDA 비중을 줄여')));
+{ const z = P.score([['NVDA', 100]], N, inf, () => null); A.ok(z.total >= 0 && z.total < 40 && z.tone === 'bad'); }
+{ const a = Array.from({ length: 60 }, (_, i) => Math.sin(i * 7)), f = P.score([['NVDA', 50], ['KO', 50]], N, inf, s => a.map(v => s === 'KO' ? v * .9 : v)); A.ok(f.parts[3][1] === 0 && f.fix.some(x => x.includes('같이 움직여요'))); }
 console.log(`조언·성향 규칙 통과. 답 조합 1024개 중 레버리지 허용 ${n}개`);
