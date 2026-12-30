@@ -128,9 +128,10 @@ def main(out):
     P = picks(C, Q)
     for p in P:
         p["news"] = news.stock(p["s"], nice(Q[p["s"]]))
-    app = {"made": int(time.time()), "krw": C["KRW=X"]["c"][-1], "market": m, "steady": {"mode": mode, "s": STEADY[mode]}, "picks": P, "news": news.market()}
+    common = news.market()
+    app = {"made": int(time.time()), "krw": C["KRW=X"]["c"][-1], "market": m, "steady": {"mode": mode, "s": STEADY[mode]}, "picks": P, "news": common, "typed": news.by_type(common)}
     (out / "data.json").write_text(json.dumps(lock.seal({"app": app, "stocks": rows})))   # 잠근 자료만 올린다
-    print(f'{m["date"]} {m["state"]}장 {m["score"]}점 · 후보 {len(P)}개 · 뉴스 {len(app["news"])}개 · 종목 {len(rows)}개 · 총 {time.time() - t0:.0f}초')
+    print(f'{m["date"]} {m["state"]}장 {m["score"]}점 · 후보 {len(P)}개 · 뉴스 {len(common)}개+성향별 {[len(v) for v in app["typed"].values()]} · 종목 {len(rows)}개 · 총 {time.time() - t0:.0f}초')
 
 
 if __name__ == "__main__":

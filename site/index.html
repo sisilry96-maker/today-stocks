@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>오늘의 주식</title>
-<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 입장 코드를 넣어야 열리고, 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
+<meta name="claude:search" content="휴대폰용 주식 앱. 시황 점수, 살펴볼 종목, 뉴스를 보고, 내가 가진 종목과 평단가를 넣으면 보유·추가 매수 보류 같은 의견을 한 줄 이유와 함께 보여 준다. 입장 코드를 넣어야 열리고, 처음에 성향 테스트 5문항으로 레버리지를 넣을지 판단하고 ETF 비중(포트폴리오)과 금액을 추천한다. 아래쪽 탭 네 개로 된 단순한 화면. 주식 대시보드, 포트폴리오 점검, 물타기 계산기.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="오늘의 주식">
@@ -53,6 +53,7 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 .calc{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.calc input{width:96px}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:14px;padding:6px 8px 6px 16px;display:flex;align-items:center;gap:6px;z-index:9;font-size:15px;width:max-content;max-width:92vw}#toast button{background:none;color:inherit;text-decoration:underline}
 #tA{display:grid;gap:10px;margin-top:28px}#tA button{background:var(--card);color:var(--ink);text-align:left;min-height:58px;padding:12px 18px;border-radius:16px;font-weight:600}#tA button[aria-pressed=true]{outline:2px solid var(--blue)}#tA button.go{background:var(--btn);color:#fff;text-align:center}
+.pf{padding:10px 0;border-top:1px solid var(--line)}.pf:first-child{border-top:0}.pf .top{font-size:17px}.pf i{display:block;height:8px;border-radius:4px;background:var(--blue);margin:6px 0 4px}
 .testing nav,.testing #legal{display:none}
 .foot{margin-top:28px;font-size:14px;color:var(--sub)}
 </style>
@@ -79,13 +80,17 @@ button.lite{background:none;color:var(--blue);padding:8px 4px}
 <section id="p-picks" hidden>
   <h1>추천 종목</h1><p class="lead" id="pickLead"></p>
   <div class="card do" id="fit"></div>
-  <h2>꾸준히 모으기</h2><div class="card" id="steady"></div>
+  <div id="myPf" hidden><h2>내 포트폴리오</h2><div class="card" id="pf"></div>
+  <div class="card" style="padding:14px 18px 16px"><label for="f-money">넣을 돈 (원)</label><input id="f-money" inputmode="numeric" placeholder="예: 1,000,000"><p class="sub" id="lose" style="margin-top:10px"></p></div>
+  <details class="foot"><summary><button type="button" class="lite" tabindex="-1" style="pointer-events:none">이 비중은 어떻게 정했나요?</button></summary><p id="pfHow"></p></details></div>
+  <h2>이번 달 먼저 살 것</h2><div class="card" id="steady"></div>
   <h2>살펴볼 종목</h2>
   <p class="weak">이 종목들은 근거가 약해요. 과거에 같은 조건으로 골랐을 때 20일 뒤 시장보다 나았던 비율이 47~51%로, 아무 종목이나 고른 것과 비슷했어요. 사라는 뜻이 아니라 살펴볼 목록이에요.</p>
   <div class="card" id="picks"></div>
   <p class="foot">미국 대형주에서만 찾아요. 한국 급락주는 과거 성적이 코스피보다 나빠서 뺐어요.</p>
 </section>
-<section id="p-news" hidden><h1>뉴스</h1><p class="lead">누르면 원문이 열려요.</p><div class="card news" id="news"></div></section>
+<section id="p-news" hidden><h1>뉴스</h1><p class="lead" id="newsLead"></p>
+  <div id="mineNews" hidden><h2 id="mineNewsT"></h2><div class="card news" id="typed"></div><h2>시장 전체</h2></div><div class="card news" id="news"></div></section>
 <section id="p-mine" hidden>
   <h1 id="sum">내 주식</h1><p class="lead" id="sumSub"></p>
   <div class="card" id="mine" hidden></div>
@@ -138,8 +143,8 @@ function test() {
   const j = result && me();
   if (j) {
     $('tNo').textContent = '테스트 결과'; $('tQ').textContent = j.type;
-    $('tSub').textContent = { 안정형: '잃지 않는 게 먼저예요. 국채와 배당 ETF 위주로 모으세요.', 균형형: '지수 ETF를 꾸준히 모으는 게 맞아요.', 적극형: '큰 하락을 버틸 시간과 여유가 있어요.' }[j.type];
-    $('tA').innerHTML = `<div class="card do" style="margin:0"><p>${j.lev ? '레버리지는 내 주식의 20%까지' : '레버리지는 넣지 마세요'}</p>${j.lev ? '<p>QLD처럼 지수를 따라가는 2배 상품만 보세요. 테슬라 2배 같은 개별 종목 상품은 빼세요.</p>' : j.no.slice(0, 2).map(x => `<p>${esc(x)}</p>`).join('')}</div><button type="button" class="go" data-end>시작하기</button>`;
+    $('tSub').textContent = j.soon ? '1년 안에 쓸 돈은 투자보다 예금이나 파킹통장이 맞아요. 쓸 때 떨어져 있으면 되돌릴 시간이 없어요.' : { 안정형: '잃지 않는 게 먼저예요. 국채와 배당 ETF 위주로 모으세요.', 균형형: '지수 ETF를 꾸준히 모으는 게 맞아요.', 적극형: '큰 하락을 버틸 시간과 여유가 있어요.' }[j.type];
+    $('tA').innerHTML = `<div class="card do" style="margin:0"><p>${j.lev ? '레버리지는 내 주식의 20%까지' : '레버리지는 넣지 마세요'}</p>${j.lev ? '<p>QLD처럼 지수를 따라가는 2배 상품만 보세요. 테슬라 2배 같은 개별 종목 상품은 빼세요.</p>' : j.no.slice(0, 2).map(x => `<p>${esc(x)}</p>`).join('')}</div>${j.soon ? '' : `<div class="card" style="margin:0"><p style="font-weight:700;padding-top:10px">추천 포트폴리오</p>${pfRows(j.type)}</div>`}<button type="button" class="go" data-end>시작하기</button>`;
     $('tFoot').innerHTML = '<button type="button" class="lite" data-again>다시 하기</button>';
   } else {
     const q = Profile.Q[at]; $('tNo').textContent = `성향 테스트 ${at + 1} / 5`; $('tQ').textContent = q.q; $('tSub').textContent = at ? '' : '답에 맞춰 추천과 조언이 달라져요. 답은 이 휴대폰에만 저장돼요.';
@@ -152,7 +157,7 @@ $('p-test').addEventListener('click', e => {
   if ('a' in d) { T.a[at] = +d.a; if (at < 4) at++; else { T.done = true; result = true; } keep(); }
   else if ('back' in d) at--;
   else if ('again' in d) return retest();
-  else { testing = result = false; if ('skip' in d && !T.done) T.skip = true; keep(); if (app) { picks(); my(); } return route(); }
+  else { testing = result = false; if ('skip' in d && !T.done) T.skip = true; keep(); if (app) { picks(); news(); my(); } return route(); }
   test(); scrollTo(0, 0); $('tQ').focus({ preventScroll: true });
 });
 function retest() { T = { a: [], done: false, skip: false }; at = 0; result = false; testing = true; keep(); route(); }
@@ -195,14 +200,28 @@ const ro = new ResizeObserver(draw); ro.observe($('chart'));
 
 const heads = a => a.map(n => `<p><a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}</a> ${esc(n.s)}</p>`).join('');
 const newsFind = s => `<p><a href="https://news.google.com/search?q=${encodeURIComponent((S.get(s)?.name || code(s)).replace(/ \(.*/, '') + ' 주가')}&hl=ko&gl=KR&ceid=KR:ko" target="_blank" rel="noopener">이 종목 뉴스 더 보기</a></p>`;
+const WHAT = { QQQ: '나스닥 100 전체를 사는 ETF', SCHD: '배당을 꾸준히 주는 미국 기업 ETF', TLT: '미국 장기 국채 ETF. 금리가 오르면 떨어져요', GLDM: '금값을 따라가는 ETF', SGOV: '3개월 이하 미국 국채 ETF, 달러를 넣어 두는 용도', QLD: '나스닥 100의 하루 움직임을 2배로 따라가는 ETF' };
+const MK = 'my-money-v1'; let money = 0; try { money = +localStorage.getItem(MK) || 0; } catch { }
+const waitQ = () => app && app.steady.mode !== 'up';
+function pfRows(type, full) {
+  const w = Profile.PORT[type].w, top = Math.max(...w.map(x => x[1]));
+  return w.map(([s, n]) => `<div class="pf"><div class="top"><span>${s}</span><span>${n}%${full && money ? ` <span class="sub">${won(money * n / 100)}</span>` : ''}</span></div><i style="width:${n / top * 100}%"></i><p class="sub">${WHAT[s]}${s === 'QLD' && waitQ() ? '. <b>지금은 이 몫을 SGOV로 두고 기다리세요</b>' : ''}</p></div>`).join('');
+}
+function port() {
+  const j = me(), show = j && !j.soon; $('myPf').hidden = !show; if (!show) return;
+  const p = Profile.PORT[j.type]; $('pf').innerHTML = pfRows(j.type, true);
+  $('lose').textContent = `과거 가장 나빴을 때 ${p.worst}% 떨어졌` + (money ? `어요. 그때라면 ${won(money)}이 ${won(money * (1 - p.worst / 100))}까지 줄어요. ` : '고, ') + `다시 회복하는 데 길게는 ${p.back} 걸렸어요.`;
+  $('pfHow').textContent = `주식, 국채, 금을 섞어 한쪽이 크게 떨어져도 덜 흔들리게 단순하게 정했어요. 2007년부터 해마다 1월에 비중을 다시 맞췄다고 계산하면 1년에 평균 ${p.year}%쯤 올랐어요. 미국 주식이 유난히 좋았던 시기라 앞으로는 이보다 낮을 수 있어요. 달러 기준이고 환율, 세금, 수수료는 빠져 있어요.`;
+}
+$('f-money').value = money ? money.toLocaleString('ko-KR') : '';
+$('f-money').addEventListener('input', e => { const v = +e.target.value.replace(/\D/g, '').slice(0, 12); money = v; e.target.value = v ? v.toLocaleString('ko-KR') : ''; try { localStorage.setItem(MK, v); } catch { } port(); });
 function picks() {
+  port();
   const why = { up: '나스닥 100이 10개월 평균보다 위예요.', bond: '나스닥 100이 10개월 평균보다 아래이고 금리가 내리는 중이에요.', gold: '나스닥 100이 10개월 평균보다 아래이고 금값은 오르는 흐름이에요.', cash: '나스닥 100이 10개월 평균보다 아래예요. 이자 받으며 기다릴 때예요.' }[app.steady.mode];
-  const what = { QQQ: '나스닥 100 전체를 사는 ETF', SCHD: '배당을 꾸준히 주는 미국 기업 ETF', TLT: '미국 장기 국채 ETF. 금리가 오르면 떨어져요', GLDM: '금값을 따라가는 ETF', SGOV: '3개월 이하 미국 국채 ETF, 달러를 넣어 두는 용도' };
   const j = me(), up = app.steady.mode === 'up', list = up && j ? { 안정형: ['SCHD', 'SGOV'], 균형형: ['QQQ', 'SCHD'], 적극형: ['QQQ', 'QLD'] }[j.type] : app.steady.s;
-  what.QLD = '나스닥 100의 하루 움직임을 2배로 따라가는 ETF. 내 주식의 20%까지만';
-  $('pickLead').textContent = `이번 달 모으기는 ${list.join('와 ')}.`;
-  $('fit').innerHTML = (!j ? '<p>성향 테스트를 하면 레버리지를 넣을지 알려 드려요</p>' : `<p>${j.type} · ${!j.lev ? '레버리지 넣지 않기' : up ? '레버리지 20%까지' : '레버리지는 지금 쉬기'}</p><p>${!j.lev ? esc(j.no[0]) : up ? '지수를 따라가는 2배 상품(QLD)만 보세요.' : '감당할 수 있는 성향이지만, 나스닥 100이 10개월 평균보다 아래라 기다릴 때예요.'}${j.type === '안정형' ? ' 아래 살펴볼 종목보다 모으기 ETF가 맞아요.' : ''}</p>`) + `<button type="button" class="lite" data-test>${j ? '테스트 다시 하기' : '테스트 하기'}</button>`;
-  $('steady').innerHTML = list.map(s => `<div class="row"><span><b>${esc(s)}</b><br><span class="sub">${esc(what[s])}</span></span><span>${price(s)}</span></div>`).join('') + `<p class="sub" style="padding:0 0 14px">${why}</p>`;
+  $('pickLead').textContent = j && j.soon ? '1년 안에 쓸 돈은 투자하지 않는 게 좋아요.' : `이번 달 먼저 살 것은 ${list.join('와 ')}.`;
+  $('fit').innerHTML = (!j ? '<p>성향 테스트를 하면 레버리지를 넣을지 알려 드려요</p>' : `<p>${j.type} · ${!j.lev ? '레버리지 넣지 않기' : up ? '레버리지 20%까지' : '레버리지는 지금 쉬기'}</p><p>${!j.lev ? esc(j.no[0]) : up ? '지수를 따라가는 2배 상품(QLD)만 보세요.' : '감당할 수 있는 성향이지만, 나스닥 100이 10개월 평균보다 아래라 기다릴 때예요.'}${j.type === '안정형' && !j.soon ? ' 아래 살펴볼 종목보다 모으기 ETF가 맞아요.' : ''}</p>`) + `<button type="button" class="lite" data-test>${j ? '테스트 다시 하기' : '테스트 하기'}</button>`;
+  $('steady').innerHTML = list.map(s => `<div class="row"><span><b>${esc(s)}</b><br><span class="sub">${esc(WHAT[s])}</span></span><span>${price(s)}</span></div>`).join('') + `<p class="sub" style="padding:0 0 14px">${why}</p>`;
   $('picks').innerHTML = app.picks.map(p => {
     const st = S.get(p.s), cup = p.kind === '컵앤핸들';
     const line = cup ? (p.go ? `지난 고점 ${cash(p.line, p.s)}를 막 넘었어요` : `${cash(p.line, p.s)}를 넘는지 기다려요`) : `${+p.day.slice(5, 7)}월 ${+p.day.slice(8)}일쯤 급락한 뒤 ${Math.round(p.rec * 100)}% 회복했어요`;
@@ -211,7 +230,13 @@ function picks() {
   }).join('') || '<p style="padding:16px 0">오늘은 조건에 맞는 종목이 없어요.</p>';
 }
 const price = s => { const x = S.get(s); return x ? `${cash(x.p, s)} <span class="${dir(x.c)}">${pct(x.c)}</span>` : ''; };
-function news() { $('news').innerHTML = app.news.map(n => `<a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}<br><span class="sub">${esc(n.s)} · ${ago(n.d)}</span></a>`).join('') || '<p style="padding:16px 0">새 뉴스를 받지 못했어요.</p>'; }
+function news() {
+  const list = a => a.map(n => `<a href="${link(n.u)}" target="_blank" rel="noopener">${esc(n.t)}<br><span class="sub">${esc(n.s)} · ${ago(n.d)}</span></a>`).join('');
+  const j = me(), mineN = j && app.typed?.[j.type] || [], topic = { 안정형: '금리, 국채, 배당, 금 소식을 먼저 보여 드려요.', 균형형: '지수 ETF, 기업 실적, 증시 전망을 먼저 보여 드려요.', 적극형: '반도체, AI, 레버리지 소식을 먼저 보여 드려요.' };
+  $('newsLead').textContent = mineN.length ? topic[j.type] : '누르면 원문이 열려요.' + (j ? '' : ' 성향 테스트를 하면 맞는 뉴스를 먼저 보여 드려요.');
+  $('mineNews').hidden = !mineN.length; if (mineN.length) { $('mineNewsT').textContent = `${j.type}에게 맞는 뉴스`; $('typed').innerHTML = list(mineN); }
+  $('news').innerHTML = list(app.news.slice(0, mineN.length ? 6 : 10)) || '<p style="padding:16px 0">새 뉴스를 받지 못했어요.</p>';
+}
 
 const krw = (x, s) => isK(s) ? x : x * app.krw;
 function my() {

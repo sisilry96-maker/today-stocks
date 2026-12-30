@@ -16,7 +16,7 @@ A.ok(!advise(s({ etf: 1 }), 80, .9, '횡보').more.some(x => x.includes('90%')))
 A.ok(advise(s({}), 80, null, '하락').more.some(x => x.includes('하락장')));
 A.ok(Math.abs(advise(s({}), 125, null).need - .25) < 1e-9);
 A.equal(average(100, 10, 50, 10), 75);
-const { judge } = require('./site/profile.js'), L = { type: '적극형', lev: true }, N = { type: '균형형', lev: false };
+const { judge, PORT } = require('./site/profile.js'), L = { type: '적극형', lev: true }, N = { type: '균형형', lev: false };
 const c = (o, avg, me, w = null) => advise(s({ lev: 2, etf: 1, ...o }), avg, w, '횡보', me);
 A.equal(c({}, 80, N).badge, '정리 검토');
 A.equal(c({}, 80, L).badge, '보유');
@@ -31,6 +31,10 @@ A.equal(judge([0, 3, 3, 3, 3]).type, '안정형');
 A.equal(judge([3, 0, 3, 3, 3]).type, '안정형');
 A.equal(judge([1, 1, 1, 1, 1]).type, '안정형');
 A.equal(judge([2, 2, 2, 2, 2]).type, '균형형');
+A.equal(judge([1, 3, 3, 3, 3]).type, '안정형');
+A.equal(judge([3, 3, 0, 3, 3]).type, '안정형');
+A.ok(judge([0, 3, 3, 3, 3]).soon && !judge([1, 3, 3, 3, 3]).soon);
+for (const [k, p] of Object.entries(PORT)) { A.equal(p.w.reduce((a, x) => a + x[1], 0), 100); A.equal(p.w.some(x => x[0] === 'QLD'), k === '적극형'); }
 let n = 0; for (let i = 0; i < 1024; i++) { const a = [0, 1, 2, 3, 4].map(k => (i >> (2 * k)) & 3), j = judge(a); if (j.lev) { n++; A.equal(j.type, '적극형'); } else A.notEqual(j.type, '적극형'); }
 A.equal(judge([1, 2]), null);
 console.log(`조언·성향 규칙 통과. 답 조합 1024개 중 레버리지 허용 ${n}개`);

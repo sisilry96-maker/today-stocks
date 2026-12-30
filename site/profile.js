@@ -11,10 +11,16 @@
   function judge(a) {
     if (!ok(a)) return null;
     const no = Q.filter((q, i) => a[i] < q.need).map(q => q.no), sum = a.reduce((x, y) => x + y, 0), lev = !no.length;
-    // 곧 쓸 돈이거나 잃으면 생활이 어려운 돈이면 다른 답과 관계없이 안정형
-    const type = a[0] === 0 || a[1] === 0 || sum <= 5 ? '안정형' : lev ? '적극형' : '균형형';
-    return { type, lev, no };
+    // 3년 안에 쓸 돈, 잃으면 생활이 어려운 돈, 떨어지면 다 팔 사람은 다른 답과 관계없이 안정형
+    const type = a[0] <= 1 || a[1] === 0 || a[2] === 0 || sum <= 5 ? '안정형' : lev ? '적극형' : '균형형';
+    return { type, lev, no, soon: a[0] === 0 };          // soon: 1년 안에 쓸 돈이라 투자보다 예금
   }
-  const api = { Q, judge, MAX: .2 };
+  // 비중은 단순하게 정한 값. worst·back은 2007-05~2026-12 과거 계산(달러, 배당 포함, 해마다 1월에 비중 다시 맞춤)
+  const PORT = {
+    안정형: { w: [['SGOV', 50], ['SCHD', 20], ['QQQ', 10], ['TLT', 10], ['GLDM', 10]], worst: 14, back: '2년', year: 6 },
+    균형형: { w: [['QQQ', 35], ['SCHD', 20], ['SGOV', 20], ['GLDM', 15], ['TLT', 10]], worst: 28, back: '2년', year: 10 },
+    적극형: { w: [['QQQ', 25], ['QLD', 20], ['SCHD', 20], ['GLDM', 15], ['SGOV', 10], ['TLT', 10]], worst: 42, back: '2년 2개월', year: 14 }
+  };
+  const api = { Q, judge, PORT };
   if (typeof module !== 'undefined') module.exports = api; else root.Profile = api;
 })(this);
