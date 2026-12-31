@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   schedule:                   # 이어지던 것이 끊겼을 때 다시 잇는다
     - cron: "23 5,12,18 * * *"
-concurrency: {group: loop, cancel-in-progress: true}     # 시계는 늘 하나만
+concurrency: {group: loop}     # 시계는 늘 하나만. 다음 시계는 앞의 것이 끝나면 시작
 permissions: {actions: write}
 jobs:
   tick:
