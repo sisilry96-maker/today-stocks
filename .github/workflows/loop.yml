@@ -2,9 +2,7 @@
 # 처음 한 번: 저장소 Settings > Environments > wait30 > Wait timer 30
 name: 30분 시계
 on:
-  workflow_dispatch:
-  schedule:                   # 이어지던 것이 끊겼을 때 다시 잇는다
-    - cron: "23 5,12,18 * * *"
+  workflow_dispatch:          # 2026-12-31 멈춤
 concurrency: {group: loop}     # 시계는 늘 하나만. 다음 시계는 앞의 것이 끝나면 시작
 permissions: {actions: write}
 jobs:

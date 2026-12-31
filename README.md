@@ -21,3 +21,7 @@
 | `test_build.py`, `test_app.js` | 규칙 검사 |
 
 직접 돌려 보기: `pip install -r requirements.txt && python build.py site`, 그다음 `python -m http.server -d site`. 입장 코드를 바꾸려면 `python lock.py 저장소밖/코드.txt`
+
+## 지금은 닫혀 있어요 (2026-12-31)
+
+공개 주소와 자동 갱신을 멈췄어요. 다시 열기: Actions에서 `오늘의 주식 갱신`을 한 번 실행하면 주소가 열리고, `30분 시계`를 한 번 실행하면 30분 갱신이 다시 이어져요. 다시 닫기는 `30분 시계`의 대기 중인 실행을 취소하고 `앱 닫기`를 실행해요.

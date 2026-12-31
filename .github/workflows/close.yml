@@ -1,0 +1,16 @@
+# 공개 주소 닫기: 앱을 뺀 빈 내용으로 덮어서 주소가 404가 되게 한다
+name: 앱 닫기
+on:
+  workflow_dispatch:
+concurrency: {group: pages}
+jobs:
+  close:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions: {pages: write, id-token: write}
+    environment: {name: github-pages}
+    steps:
+      - run: mkdir out && echo closed > out/closed.txt
+      - uses: actions/upload-pages-artifact@v5
+        with: {path: out}
+      - uses: actions/deploy-pages@v5
